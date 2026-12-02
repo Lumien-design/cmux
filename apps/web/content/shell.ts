@@ -19,13 +19,38 @@ import { palette, programmable } from '@/content/site';
 
 export const heroShell: ShellState = {
   label:
-    'A cmux window with three workspaces in the sidebar and two terminal panes. The right pane is ringed in blue because its agent is waiting for input.',
+    'A cmux window with three workspaces in the sidebar, grouped by what needs you, what is running and what is finished, and two terminal panes. The selected workspace is blocked, and its right pane is ringed in blue because its agent is waiting for input.',
   density: 'compact',
   list: {
     workspaces: [
-      { name: 'main', path: '~/cmux', ports: [':3000'], active: true },
-      { name: 'feat/rings', path: '~/web', ports: [':5173'], waiting: true },
-      { name: 'docs', path: '~/docs' },
+      {
+        group: 'Needs you',
+        name: 'cmux-web',
+        agent: 'codex',
+        state: 'blocked',
+        elapsed: '1m03s',
+        branch: 'feat/rings',
+        panes: 2,
+        active: true,
+      },
+      {
+        group: 'Running',
+        name: 'api-migrate',
+        agent: 'claude',
+        state: 'running',
+        elapsed: '2m38s',
+        branch: 'feat/schema',
+        ports: [':3000'],
+      },
+      {
+        group: 'Finished',
+        name: 'docs-api',
+        agent: 'claude',
+        state: 'done',
+        elapsed: '6m ago',
+        branch: 'docs/api',
+        diff: '+212 −4',
+      },
     ],
   },
   detail: {
@@ -88,10 +113,40 @@ export const panelShells: Record<string, ShellState> = {
     rail: rail('bell', 3),
     list: {
       workspaces: [
-        { name: 'main', path: '~/cmux', branch: 'main', ports: [':3000'], active: true },
-        { name: 'feat/rings', path: '~/web', branch: 'feat/rings', waiting: true },
-        { name: 'fix/ssh', path: '~/cmux', branch: 'fix/ssh', waiting: true },
-        { name: 'docs', path: '~/docs', branch: 'docs/api' },
+        {
+          group: 'Needs you',
+          name: 'fix-ssh',
+          agent: 'claude',
+          state: 'blocked',
+          elapsed: '4m12s',
+          branch: 'fix/ssh',
+        },
+        {
+          name: 'feat-rings',
+          agent: 'codex',
+          state: 'blocked',
+          elapsed: '12s',
+          branch: 'feat/rings',
+          panes: 2,
+          active: true,
+        },
+        {
+          group: 'Running',
+          name: 'main',
+          agent: 'claude',
+          state: 'running',
+          elapsed: '47s',
+          branch: 'main',
+          ports: [':3000'],
+        },
+        {
+          group: 'Finished',
+          name: 'docs',
+          agent: 'claude',
+          state: 'done',
+          elapsed: '9m ago',
+          branch: 'docs/api',
+        },
       ],
     },
     tabs: [
@@ -150,8 +205,10 @@ export const panelShells: Record<string, ShellState> = {
       workspaces: [
         {
           group: 'Local',
-          name: 'feat/rings',
-          path: '~/web',
+          name: 'feat-rings',
+          agent: 'claude',
+          state: 'running',
+          elapsed: '1m03s',
           branch: 'feat/rings',
           pr: { num: '#412', state: 'checks' },
           ports: [':5173'],
@@ -159,18 +216,22 @@ export const panelShells: Record<string, ShellState> = {
         },
         {
           name: 'ring-audit',
-          path: '~/cmux',
+          agent: 'codex',
+          state: 'blocked',
+          elapsed: '2m38s',
           branch: 'chore/ring-audit',
           pr: { num: '#418', state: 'draft' },
         },
         {
           name: 'ring-docs',
-          path: '~/docs',
+          agent: 'claude',
+          state: 'done',
+          elapsed: '6m ago',
           branch: 'docs/rings',
           pr: { num: '#420', state: 'open' },
           ports: [':4000'],
         },
-        { name: 'ring-bench', path: '~/bench', branch: 'perf/rings', ports: [':9229'] },
+        { name: 'ring-bench', agent: 'no agent', state: 'idle', branch: 'perf/rings', ports: [':9229'] },
       ],
     },
     tabs: [
@@ -202,9 +263,17 @@ export const panelShells: Record<string, ShellState> = {
     rail: rail('browser'),
     list: {
       workspaces: [
-        { name: 'main', path: '~/cmux', branch: 'main', ports: [':3000'], active: true },
-        { name: 'feat/rings', path: '~/web', branch: 'feat/rings', ports: [':5173'] },
-        { name: 'docs', path: '~/docs', branch: 'docs/api' },
+        {
+          name: 'main',
+          agent: 'claude',
+          state: 'running',
+          elapsed: '47s',
+          branch: 'main',
+          ports: [':3000'],
+          active: true,
+        },
+        { name: 'feat-rings', agent: 'codex', state: 'running', elapsed: '2m38s', branch: 'feat/rings', ports: [':5173'] },
+        { name: 'docs', agent: 'claude', state: 'done', elapsed: '9m ago', branch: 'docs/api' },
       ],
     },
     detail: {
@@ -250,14 +319,23 @@ export const panelShells: Record<string, ShellState> = {
         {
           group: 'ssh://gpu-01',
           name: 'train',
-          path: '~/model',
+          agent: 'claude',
+          state: 'running',
+          elapsed: '18m04s',
           branch: 'exp/lora',
           host: 'gpu-01',
           ports: [':8080'],
           active: true,
         },
-        { name: 'eval', path: '~/model', branch: 'exp/eval', host: 'gpu-01', waiting: true },
-        { group: 'Local', name: 'main', path: '~/cmux', branch: 'main' },
+        {
+          name: 'eval',
+          agent: 'codex',
+          state: 'blocked',
+          elapsed: '1m03s',
+          branch: 'exp/eval',
+          host: 'gpu-01',
+        },
+        { group: 'Local', name: 'main', agent: 'no agent', state: 'idle', branch: 'main' },
       ],
     },
     detail: {
@@ -298,9 +376,9 @@ export const panelShells: Record<string, ShellState> = {
     rail: rail('sidebar'),
     list: {
       workspaces: [
-        { name: 'main', path: '~/cmux', branch: 'main', ports: [':3000'], active: true },
-        { name: 'feat/rings', path: '~/web', branch: 'feat/rings' },
-        { name: 'docs', path: '~/docs', branch: 'docs/api' },
+        { name: 'main', agent: 'claude', state: 'idle', branch: 'main', ports: [':3000'], active: true },
+        { name: 'feat-rings', agent: 'codex', state: 'running', elapsed: '2m38s', branch: 'feat/rings' },
+        { name: 'docs', agent: 'claude', state: 'done', elapsed: '9m ago', branch: 'docs/api' },
       ],
     },
     detail: {
@@ -342,8 +420,8 @@ export const panelShells: Record<string, ShellState> = {
     rail: rail('palette'),
     list: {
       workspaces: [
-        { name: 'main', path: '~/cmux', branch: 'main', ports: [':3000'], active: true },
-        { name: 'feat/rings', path: '~/web', branch: 'feat/rings' },
+        { name: 'main', agent: 'socket', state: 'running', elapsed: '12s', branch: 'main', ports: [':3000'], active: true },
+        { name: 'feat-rings', agent: 'codex', state: 'running', elapsed: '2m38s', branch: 'feat/rings' },
       ],
     },
     detail: {
