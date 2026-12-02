@@ -191,6 +191,7 @@ export const sidebar = {
     { keys: ['⌫'], label: 'Close' },
     { keys: ['⌥', '⌘', '1–3'], label: 'Sort' },
     { keys: ['⌃', '⌘', '1–3'], label: 'Density' },
+    { keys: ['⌥', '⌘', '↑↓'], label: 'Reorder in triage' },
   ],
 } as const;
 

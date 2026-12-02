@@ -26,6 +26,7 @@ import { sidebarWorkspaces, type SidebarPane, type SidebarWorkspace } from '@/co
  *   ⌘B             collapse to the rail and back
  *   ⌘K             filter
  *   ⌥⌘1–3          sort: attention first, triage, by host
+ *   ⌥⌘↑ ⌥⌘↓        in triage, move the selected workspace up or down
  *   ⌃⌘1–3          density: compact, comfortable, expanded
  *   ⌘Z             undo a close
  */
@@ -108,9 +109,22 @@ function byTriage(a: SidebarWorkspace, b: SidebarWorkspace) {
 
 type Group = { key: string; label: string | null; rows: SidebarWorkspace[] };
 
-function arrange(list: readonly SidebarWorkspace[], sort: Sort): Group[] {
+function arrange(
+  list: readonly SidebarWorkspace[],
+  sort: Sort,
+  triageOrder: readonly string[],
+): Group[] {
+  if (sort === 'triage') {
+    // Triage is a sort with no sorting: your order, no groups, and nothing
+    // moves or ages out on its own. Unknown ids keep their opened order.
+    const rank = new Map(triageOrder.map((id, i) => [id, i]));
+    const mine = list
+      .map((w, i) => ({ w, i }))
+      .sort((a, b) => (rank.get(a.w.id) ?? Infinity) - (rank.get(b.w.id) ?? Infinity) || a.i - b.i)
+      .map(({ w }) => w);
+    return mine.length ? [{ key: 'all', label: null, rows: mine }] : [];
+  }
   const sorted = [...list].sort(byTriage);
-  if (sort === 'triage') return sorted.length ? [{ key: 'all', label: null, rows: sorted }] : [];
   if (sort === 'host') {
     const hosts = [...new Set(sorted.map((w) => w.host))].sort((a, b) =>
       a === 'local' ? -1 : b === 'local' ? 1 : a.localeCompare(b),
@@ -148,9 +162,84 @@ function arrange(list: readonly SidebarWorkspace[], sort: Sort): Group[] {
   return groups.filter((g) => g.rows.length);
 }
 
+/* ── triage drag ─────────────────────────────────────────────────────────── */
+
+/**
+ * A row picked up in triage. Frames are taken once, at pick up, in the list's
+ * scroll space, so the plan is arithmetic over fixed numbers and nothing has
+ * to be measured again while the row moves.
+ */
+type Lift = {
+  id: string;
+  ids: string[];
+  frames: Record<string, { top: number; height: number }>;
+  startY: number;
+  startScroll: number;
+  translation: number;
+  /** Set on release: the offset the row settles to before the order commits. */
+  landing: number | null;
+};
+
+type Plan = {
+  /** The lifted row goes before others[insertion]; others.length means last. */
+  insertion: number;
+  others: string[];
+  /** How far each other row scoots: plus the lifted row's height, minus, or 0. */
+  offsets: Record<string, number>;
+  /** Where the lifted row's slot ends up, relative to where it started. */
+  landing: number;
+};
+
+/** The same arithmetic as TriageDrag.plan in the macOS sidebar. */
+function planDrag(lift: Lift, gap = 1): Plan | null {
+  const { ids, frames, id, translation } = lift;
+  const from = ids.indexOf(id);
+  const own = frames[id];
+  if (from < 0 || !own || !ids.every((i) => frames[i])) return null;
+  const others = ids.filter((i) => i !== id);
+  // The row goes past every neighbour whose middle its own middle has crossed.
+  const centre = own.top + own.height / 2 + translation;
+  const insertion = others.filter((i) => frames[i]!.top + frames[i]!.height / 2 < centre).length;
+  const shift = own.height + gap;
+  const offsets: Record<string, number> = {};
+  others.forEach((i, index) => {
+    const before = index < from ? index : index + 1;
+    const after = index < insertion ? index : index + 1;
+    offsets[i] = (after - before) * shift;
+  });
+  let landing = 0;
+  if (insertion < from) landing = frames[others[insertion]!]!.top - own.top;
+  else if (insertion > from) {
+    const prev = frames[others[insertion - 1]!]!;
+    landing = prev.top + prev.height - (own.top + own.height);
+  }
+  return { insertion, others, offsets, landing };
+}
+
+/** Places id beside target in the order. Relative, so it holds under a filter. */
+function place(order: readonly string[], id: string, target: string, after: boolean) {
+  if (id === target || !order.includes(id)) return [...order];
+  const out = order.filter((i) => i !== id);
+  const at = out.indexOf(target);
+  if (at < 0) return [...out, id];
+  out.splice(after ? at + 1 : at, 0, id);
+  return out;
+}
+
+/** Hold still this long to pick a row up; move further than SLOP first and it stays a click. */
+const HOLD_MS = 100;
+const SLOP_PX = 4;
+/** Matches duration-240: the row settles, then the order commits. */
+const SETTLE_MS = 240;
+
 /* ── the component ──────────────────────────────────────────────────────── */
 
-type Closed = { ws: SidebarWorkspace; index: number; wasSelected: boolean };
+type Closed = {
+  ws: SidebarWorkspace;
+  index: number;
+  triageIndex: number;
+  wasSelected: boolean;
+};
 
 /** One spring for every layout move: no bounce, ever. */
 const spring = { type: 'spring', duration: 0.3, bounce: 0 } as const;
@@ -172,6 +261,15 @@ function LiveSidebar({ className }: { className?: string }) {
   const [popover, setPopover] = useState<'bell' | 'menu' | null>(null);
   const [closed, setClosed] = useState<Closed | null>(null);
   const [announce, setAnnounce] = useState('');
+  const [triageOrder, setTriageOrder] = useState<string[]>(() =>
+    sidebarWorkspaces.map((w) => w.id),
+  );
+  const [lift, setLift] = useState<Lift | null>(null);
+  /** One frame with transitions off, so offsets reset as the new order lands. */
+  const [settling, setSettling] = useState(false);
+  const rowEls = useRef(new Map<string, HTMLDivElement>());
+  const press = useRef<{ id: string; x: number; y: number; timer: number } | null>(null);
+  const swallowClick = useRef(false);
   const created = useRef(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -234,7 +332,7 @@ function LiveSidebar({ className }: { className?: string }) {
     );
   }, [items, filter]);
 
-  const groups = useMemo(() => arrange(visible, sort), [visible, sort]);
+  const groups = useMemo(() => arrange(visible, sort, triageOrder), [visible, sort, triageOrder]);
   const ordered = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
   const blocked = useMemo(
     () => [...items].filter((w) => w.state === 'blocked').sort(byTriage),
@@ -300,15 +398,17 @@ function LiveSidebar({ className }: { className?: string }) {
       const at = ordered.findIndex((w) => w.id === id);
       const next = ordered[at + 1] ?? ordered[at - 1] ?? null;
       const wasSelected = selected === id;
+      const triageIndex = triageOrder.indexOf(id);
       setItems((prev) => prev.filter((w) => w.id !== id));
+      setTriageOrder((prev) => prev.filter((i) => i !== id));
       if (wasSelected || active === id || active?.startsWith(`${id}-`)) {
         setSelected(next?.id ?? null);
         setActive(next?.id ?? null);
       }
-      setClosed({ ws, index, wasSelected });
+      setClosed({ ws, index, triageIndex, wasSelected });
       setAnnounce(`Closed ${ws.name}. Undo is available for a few seconds.`);
     },
-    [items, ordered, selected, active],
+    [items, ordered, selected, active, triageOrder],
   );
 
   const undo = useCallback(() => {
@@ -316,6 +416,13 @@ function LiveSidebar({ className }: { className?: string }) {
     setItems((prev) => {
       const out = [...prev];
       out.splice(Math.min(closed.index, out.length), 0, closed.ws);
+      return out;
+    });
+    // Back to its own place in your triage order, not the bottom.
+    setTriageOrder((prev) => {
+      const out = [...prev];
+      const at = closed.triageIndex < 0 ? out.length : Math.min(closed.triageIndex, out.length);
+      out.splice(at, 0, closed.ws.id);
       return out;
     });
     if (closed.wasSelected) choose(closed.ws.id);
@@ -338,6 +445,8 @@ function LiveSidebar({ className }: { className?: string }) {
       lines: [{ text: '$', tone: 'dim' }],
     };
     setItems((prev) => [...prev, ws]);
+    // New workspaces join the bottom of your triage order.
+    setTriageOrder((prev) => [...prev, ws.id]);
     setFilter('');
     choose(ws.id);
     setAnnounce(`Opened ${ws.name}.`);
@@ -352,6 +461,10 @@ function LiveSidebar({ className }: { className?: string }) {
   }, [blocked, selected, choose]);
 
   const applySort = useCallback((s: Sort) => {
+    // Leaving triage mid drag drops nothing.
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+    setLift(null);
     setSort(s);
     setAnnounce(`Sort: ${sortLabel[s]}.`);
   }, []);
@@ -388,10 +501,156 @@ function LiveSidebar({ className }: { className?: string }) {
     else if (to === 'toggle') toggleRef.current?.focus({ preventScroll: true });
   }, [collapsed]);
 
+  /* ── triage: move ── */
+
+  /** ⌥⌘↑ / ⌥⌘↓: past the visible neighbour, and says where it landed. */
+  const moveInTriage = useCallback(
+    (id: string, by: -1 | 1) => {
+      if (sort !== 'triage') return;
+      const rows = ordered.map((w) => w.id);
+      const at = rows.indexOf(id);
+      const target = rows[at + by];
+      if (at < 0 || !target) return;
+      setTriageOrder((prev) => place(prev, id, target, by > 0));
+      const name = items.find((w) => w.id === id)?.name ?? id;
+      setAnnounce(`${name}, ${at + by + 1} of ${rows.length}.`);
+    },
+    [sort, ordered, items],
+  );
+
+  const plan = useMemo(() => (lift ? planDrag(lift) : null), [lift]);
+
+  const clearPress = () => {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = null;
+  };
+
+  const cancelLift = useCallback(() => {
+    clearPress();
+    setLift(null);
+  }, []);
+
+  /** Measures every visible row once, in the list's scroll space, then lifts. */
+  const pickUp = (id: string, pointerId: number, el: HTMLElement, startY: number) => {
+    const list = listRef.current;
+    if (!list) return;
+    const base = list.getBoundingClientRect().top - list.scrollTop;
+    const ids = ordered.map((w) => w.id);
+    const frames: Lift['frames'] = {};
+    for (const i of ids) {
+      const r = rowEls.current.get(i)?.getBoundingClientRect();
+      if (r) frames[i] = { top: r.top - base, height: r.height };
+    }
+    try {
+      el.setPointerCapture(pointerId);
+    } catch {
+      /* the pointer may already be gone */
+    }
+    setLift({
+      id,
+      ids,
+      frames,
+      startY,
+      startScroll: list.scrollTop,
+      translation: 0,
+      landing: null,
+    });
+    const name = items.find((w) => w.id === id)?.name ?? id;
+    setAnnounce(`Picked up ${name}.`);
+  };
+
+  const commit = useCallback((id: string, p: Plan) => {
+    const target = p.others[p.insertion];
+    const last = p.others[p.others.length - 1];
+    // The row already sits in its new slot, so the order changes with
+    // transitions off for one frame and nothing jumps.
+    setSettling(true);
+    setTriageOrder((prev) =>
+      target ? place(prev, id, target, false) : last ? place(prev, id, last, true) : prev,
+    );
+    setLift(null);
+    requestAnimationFrame(() => requestAnimationFrame(() => setSettling(false)));
+  }, []);
+
+  const drop = useCallback(() => {
+    if (!lift || lift.landing !== null) return;
+    const p = planDrag(lift);
+    swallowClick.current = true;
+    if (!p) {
+      setLift(null);
+      return;
+    }
+    const name = items.find((w) => w.id === lift.id)?.name ?? lift.id;
+    setAnnounce(`${name}, ${p.insertion + 1} of ${lift.ids.length}.`);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      commit(lift.id, p);
+      return;
+    }
+    setLift({ ...lift, landing: p.landing });
+    window.setTimeout(() => commit(lift.id, p), SETTLE_MS);
+  }, [lift, items, commit]);
+
+  /** Pointer handlers for one row's wrapper. Only live in triage, mouse and pen. */
+  const dragProps = (id: string) =>
+    sort !== 'triage'
+      ? {}
+      : {
+          onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+            if (e.button !== 0 || e.pointerType === 'touch' || lift) return;
+            if ((e.target as HTMLElement).closest('[data-close]')) return;
+            const el = e.currentTarget;
+            const { pointerId, clientX, clientY } = e;
+            clearPress();
+            press.current = {
+              id,
+              x: clientX,
+              y: clientY,
+              timer: window.setTimeout(() => {
+                press.current = null;
+                pickUp(id, pointerId, el, clientY);
+              }, HOLD_MS),
+            };
+          },
+          onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+            const held = press.current;
+            if (held && held.id === id) {
+              // Moving before the hold completes means a click or a scroll.
+              if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > SLOP_PX) clearPress();
+              return;
+            }
+            if (!lift || lift.id !== id || lift.landing !== null) return;
+            const scroll = (listRef.current?.scrollTop ?? 0) - lift.startScroll;
+            setLift({ ...lift, translation: e.clientY - lift.startY + scroll });
+          },
+          onPointerUp: () => {
+            if (press.current) {
+              clearPress();
+              return;
+            }
+            if (lift?.id === id) drop();
+          },
+          onPointerCancel: () => {
+            if (lift?.id === id || press.current?.id === id) cancelLift();
+          },
+          onClickCapture: (e: React.MouseEvent) => {
+            // The click that ends a drag is not a selection.
+            if (swallowClick.current) {
+              swallowClick.current = false;
+              e.stopPropagation();
+            }
+          },
+        };
+
   /* ── keyboard ── */
 
   const onRootKey = (e: React.KeyboardEvent) => {
     const mod = e.metaKey || e.ctrlKey;
+    if (e.key === 'Escape' && lift) {
+      e.preventDefault();
+      cancelLift();
+      setAnnounce('Move cancelled.');
+      return;
+    }
     if (e.altKey && e.metaKey && /^Digit[123]$/.test(e.code)) {
       e.preventDefault();
       applySort(sorts[Number(e.code.slice(-1)) - 1]!);
@@ -418,6 +677,12 @@ function LiveSidebar({ className }: { className?: string }) {
 
   const onListKey = (e: React.KeyboardEvent) => {
     if (!options.length) return;
+    if (e.altKey && e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault();
+      const ws = options.find((o) => o.id === active)?.ws ?? selected;
+      if (ws) moveInTriage(ws, e.key === 'ArrowUp' ? -1 : 1);
+      return;
+    }
     const at = Math.max(
       0,
       options.findIndex((o) => o.id === active),
@@ -471,8 +736,8 @@ function LiveSidebar({ className }: { className?: string }) {
             {announce}
           </p>
           <p id={listDescId} className="sr-only">
-            Arrow keys move between workspaces. Delete closes the selected one. Command B collapses
-            the sidebar.
+            Arrow keys move between workspaces. Delete closes the selected one. In triage, Option
+            Command Up or Down moves it, or hold a row and drag. Command B collapses the sidebar.
           </p>
 
           {collapsed ? (
@@ -505,7 +770,7 @@ function LiveSidebar({ className }: { className?: string }) {
                 onDoubleClick={(e) => {
                   if (e.target === e.currentTarget) create();
                 }}
-                className="flex min-h-0 w-full flex-1 flex-col items-center gap-[0.1875rem] overflow-y-auto rounded-row [scrollbar-width:none]"
+                className="flex min-h-0 w-full flex-1 [scrollbar-width:none] flex-col items-center gap-[0.1875rem] overflow-y-auto rounded-row"
               >
                 {ordered.map((w) => {
                   const on = w.id === selected;
@@ -553,7 +818,7 @@ function LiveSidebar({ className }: { className?: string }) {
             /* ── expanded, 296 ──────────────────────────────────────────────── */
             <div className="flex min-h-0 w-full flex-1 flex-col prose:w-[18.5rem]">
               {/* Toolbar */}
-              <div className="flex shrink-0 items-center gap-[0.375rem] pb-[0.375rem] pe-[0.625rem] ps-100 pt-[0.625rem]">
+              <div className="flex shrink-0 items-center gap-[0.375rem] ps-100 pe-[0.625rem] pt-[0.625rem] pb-[0.375rem]">
                 <button
                   ref={toggleRef}
                   type="button"
@@ -674,7 +939,7 @@ function LiveSidebar({ className }: { className?: string }) {
                   onClick={() => applySort(sorts[(sorts.indexOf(sort) + 1) % sorts.length]!)}
                   aria-label={`Sort: ${sortLabel[sort]}. Change sort.`}
                   aria-keyshortcuts="Alt+Meta+1 Alt+Meta+2 Alt+Meta+3"
-                  className="flex shrink-0 items-center gap-50 whitespace-nowrap rounded-[0.25rem] bg-term-hover px-[0.375rem] py-25 text-term-ink-muted transition-[background-color,color,scale] duration-120 ease-out hover:bg-term-row-selected hover:text-term-ink-muted-lift active:scale-[0.96] motion-reduce:transition-none"
+                  className="flex shrink-0 items-center gap-50 rounded-[0.25rem] bg-term-hover px-[0.375rem] py-25 whitespace-nowrap text-term-ink-muted transition-[background-color,color,scale] duration-120 ease-out hover:bg-term-row-selected hover:text-term-ink-muted-lift active:scale-[0.96] motion-reduce:transition-none"
                 >
                   <Glyph name="sort" className="size-[0.5625rem]" />
                   {sortLabel[sort]}
@@ -696,7 +961,7 @@ function LiveSidebar({ className }: { className?: string }) {
                 aria-describedby={listDescId}
                 aria-activedescendant={activeOpt ? optId(activeOpt) : undefined}
                 onKeyDown={onListKey}
-                className="flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-50 pb-[0.375rem] [scrollbar-color:var(--color-term-rule)_transparent] [scrollbar-width:thin]"
+                className="flex min-h-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--color-term-rule)_transparent] flex-col gap-px overflow-y-auto px-50 pb-[0.375rem]"
               >
                 <AnimatePresence initial={false} mode="popLayout">
                   {groups.map((g) => (
@@ -711,9 +976,9 @@ function LiveSidebar({ className }: { className?: string }) {
                       {g.label && (
                         <div
                           id={`${uid}-g-${g.key}`}
-                          className="flex items-center gap-75 px-100 pb-50 pt-75 text-[0.59375rem]/[0.75rem]"
+                          className="flex items-center gap-75 px-100 pt-75 pb-50 text-[0.59375rem]/[0.75rem]"
                         >
-                          <span className="font-medium uppercase tracking-[0.11em] text-term-ink-dim">
+                          <span className="font-medium tracking-[0.11em] text-term-ink-dim uppercase">
                             {g.label}
                           </span>
                           <span className="text-term-ink-dim">{g.rows.length}</span>
@@ -724,45 +989,78 @@ function LiveSidebar({ className }: { className?: string }) {
                         </div>
                       )}
                       <AnimatePresence initial={false} mode="popLayout">
-                        {g.rows.map((w) => (
-                          <motion.div
-                            layout="position"
-                            key={w.id}
-                            initial={{ opacity: 0, y: -4 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0, y: -4 }}
-                            className="flex flex-col gap-px"
-                          >
-                            <Row
-                              w={w}
-                              id={optId(w.id)}
-                              on={w.id === selected}
-                              focused={isActive(w.id)}
-                              density={density}
-                              onSelect={() => {
-                                choose(w.id);
-                                listRef.current?.focus({ preventScroll: true });
-                              }}
-                              onClose={() => close(w.id)}
-                            />
-                            {showPanes(w) &&
-                              w.panes!.map((p) => (
-                                <PaneRow
-                                  key={p.id}
-                                  p={p}
-                                  id={optId(p.id)}
-                                  current={currentPane[w.id] === p.id}
-                                  focused={isActive(p.id)}
+                        {g.rows.map((w) => {
+                          const lifted = lift?.id === w.id;
+                          const offset = !lift
+                            ? 0
+                            : lifted
+                              ? (lift.landing ?? lift.translation)
+                              : (plan?.offsets[w.id] ?? 0);
+                          return (
+                            <motion.div
+                              // Triage moves rows itself, so layout animation
+                              // stays off there; the commit would otherwise slide
+                              // a row that already sits in its slot.
+                              layout={sort === 'triage' ? false : 'position'}
+                              key={w.id}
+                              initial={{ opacity: 0, y: -4 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -4 }}
+                              className={cn('relative flex flex-col', lifted && 'z-10')}
+                            >
+                              <div
+                                ref={(el) => {
+                                  if (el) rowEls.current.set(w.id, el);
+                                  else rowEls.current.delete(w.id);
+                                }}
+                                {...dragProps(w.id)}
+                                title={sort === 'triage' ? 'Hold to move' : undefined}
+                                style={
+                                  offset ? { transform: `translateY(${offset}px)` } : undefined
+                                }
+                                className={cn(
+                                  'flex flex-col gap-px rounded-row',
+                                  // The lifted row tracks the pointer exactly; the
+                                  // rest scoot, and it eases only as it settles.
+                                  (lifted && lift?.landing === null) || settling
+                                    ? 'transition-none'
+                                    : 'transition-[transform] duration-240 ease-out motion-reduce:transition-none',
+                                  lifted &&
+                                    'cursor-grabbing bg-term-row-selected shadow-[0_4px_20px_0_rgb(0_0_0/0.45)]',
+                                )}
+                              >
+                                <Row
+                                  w={w}
+                                  id={optId(w.id)}
+                                  on={w.id === selected}
+                                  focused={isActive(w.id)}
+                                  density={density}
                                   onSelect={() => {
-                                    choosePane(w.id, p.id);
-                                    listRef.current?.focus({
-                                      preventScroll: true,
-                                    });
+                                    choose(w.id);
+                                    listRef.current?.focus({ preventScroll: true });
                                   }}
+                                  onClose={() => close(w.id)}
                                 />
-                              ))}
-                          </motion.div>
-                        ))}
+                                {showPanes(w) &&
+                                  w.panes!.map((p) => (
+                                    <PaneRow
+                                      key={p.id}
+                                      p={p}
+                                      id={optId(p.id)}
+                                      current={currentPane[w.id] === p.id}
+                                      focused={isActive(p.id)}
+                                      onSelect={() => {
+                                        choosePane(w.id, p.id);
+                                        listRef.current?.focus({
+                                          preventScroll: true,
+                                        });
+                                      }}
+                                    />
+                                  ))}
+                              </div>
+                            </motion.div>
+                          );
+                        })}
                       </AnimatePresence>
                     </motion.div>
                   ))}
@@ -846,7 +1144,7 @@ function LiveSidebar({ className }: { className?: string }) {
                       disabled={!blocked.length}
                       aria-label="Next workspace that needs you"
                       aria-keyshortcuts="Alt+Tab"
-                      className="shrink-0 whitespace-nowrap rounded-row px-50 text-term-ink-dim transition-[background-color,color] duration-120 ease-out enabled:hover:bg-term-hover enabled:hover:text-term-ink-muted-lift disabled:opacity-50 motion-reduce:transition-none"
+                      className="shrink-0 rounded-row px-50 whitespace-nowrap text-term-ink-dim transition-[background-color,color] duration-120 ease-out enabled:hover:bg-term-hover enabled:hover:text-term-ink-muted-lift disabled:opacity-50 motion-reduce:transition-none"
                     >
                       ⌥⇥ next
                     </button>
@@ -951,7 +1249,7 @@ function Row({
         .join(', ')}
       onClick={onSelect}
       className={cn(
-        'relative flex cursor-pointer flex-col gap-25 rounded-row py-50 pe-75 ps-100',
+        'relative flex cursor-pointer flex-col gap-25 rounded-row py-50 ps-100 pe-75',
         'transition-[background-color] duration-120 ease-out motion-reduce:transition-none',
         on ? 'bg-term-row-selected' : 'hover:bg-term-hover',
       )}
@@ -979,7 +1277,7 @@ function Row({
             keeps its slot, so nothing on the line shifts. The slot reaches
             past the text so "near the clock" counts. Pointer only: the
             keyboard closes with Delete, which the listbox describes. */}
-        <span className="group/clock relative -my-50 -me-75 flex shrink-0 items-center self-stretch py-50 pe-75 ps-50">
+        <span className="group/clock relative -my-50 -me-75 flex shrink-0 items-center self-stretch py-50 ps-50 pe-75">
           <span
             aria-hidden="true"
             className={cn(
@@ -991,6 +1289,7 @@ function Row({
           </span>
           <span
             aria-hidden="true"
+            data-close
             title={`Close ${w.name}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -1098,7 +1397,7 @@ function PaneRow({
         .join(', ')}
       onClick={onSelect}
       className={cn(
-        'flex cursor-pointer items-center gap-[0.4375rem] rounded-row py-50 pe-75 ps-[1.625rem]',
+        'flex cursor-pointer items-center gap-[0.4375rem] rounded-row py-50 ps-[1.625rem] pe-75',
         'transition-[background-color] duration-120 ease-out motion-reduce:transition-none',
         current ? 'bg-term-hover' : 'hover:bg-term-hover',
       )}
@@ -1200,8 +1499,8 @@ function BellList({
       )}
     >
       <div className="flex items-start">
-        <div className="flex min-w-0 flex-1 items-center gap-75 self-stretch px-100 pb-50 pt-75 text-[0.59375rem]/[0.75rem]">
-          <span id={headId} className="font-medium uppercase tracking-[0.11em] text-term-ink-dim">
+        <div className="flex min-w-0 flex-1 items-center gap-75 self-stretch px-100 pt-75 pb-50 text-[0.59375rem]/[0.75rem]">
+          <span id={headId} className="font-medium tracking-[0.11em] text-term-ink-dim uppercase">
             Needs you
           </span>
           <span className="text-term-ink-dim">{rows.length}</span>
@@ -1229,7 +1528,7 @@ function BellList({
               onClick={() => onPick(w.id)}
               aria-label={`${w.name}, ${spokenTime(w.state, w.seconds)}, ${w.agent}. Switch to it.`}
               className={cn(
-                'relative flex flex-col gap-25 rounded-row py-50 pe-75 ps-100 text-start',
+                'relative flex flex-col gap-25 rounded-row py-50 ps-100 pe-75 text-start',
                 'transition-[background-color] duration-120 ease-out motion-reduce:transition-none',
                 on ? 'bg-term-row-selected' : 'hover:bg-term-hover focus-visible:bg-term-hover',
               )}
@@ -1348,14 +1647,14 @@ function ViewMenu({
         popoverMotion,
       )}
     >
-      <p className="px-75 pb-25 pt-50 text-[0.59375rem]/[0.75rem] font-medium uppercase tracking-[0.11em] text-term-ink-dim">
+      <p className="px-75 pt-50 pb-25 text-[0.59375rem]/[0.75rem] font-medium tracking-[0.11em] text-term-ink-dim uppercase">
         Sort
       </p>
       <div role="group" aria-label="Sort" className="flex flex-col">
         {sorts.map((s, i) => item(sort === s, sortLabel[s], `⌥⌘${i + 1}`, () => onSort(s)))}
       </div>
       <span aria-hidden="true" className="mx-75 my-50 h-px bg-term-rule-quiet" />
-      <p className="px-75 pb-25 pt-25 text-[0.59375rem]/[0.75rem] font-medium uppercase tracking-[0.11em] text-term-ink-dim">
+      <p className="px-75 pt-25 pb-25 text-[0.59375rem]/[0.75rem] font-medium tracking-[0.11em] text-term-ink-dim uppercase">
         Density
       </p>
       <div role="group" aria-label="Density" className="flex flex-col">
