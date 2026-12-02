@@ -1,26 +1,10 @@
-"use client";
+'use client';
 
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { cn } from "@/lib/cn";
-import {
-  Glyph,
-  StatusDot,
-  stateLabel,
-  type AgentState,
-} from "@/components/sidebar-glyphs";
-import {
-  sidebarWorkspaces,
-  type SidebarPane,
-  type SidebarWorkspace,
-} from "@/content/sidebar";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { cn } from '@/lib/cn';
+import { Glyph, StatusDot, stateLabel, type AgentState } from '@/components/sidebar-glyphs';
+import { sidebarWorkspaces, type SidebarPane, type SidebarWorkspace } from '@/content/sidebar';
 
 /**
  * The new cmux sidebar, live.
@@ -46,25 +30,25 @@ import {
  *   ⌘Z             undo a close
  */
 
-type Sort = "attention" | "triage" | "host";
-type Density = "compact" | "comfortable" | "expanded";
+type Sort = 'attention' | 'triage' | 'host';
+type Density = 'compact' | 'comfortable' | 'expanded';
 
 const sortLabel: Record<Sort, string> = {
-  attention: "Attention first",
-  triage: "Triage",
-  host: "By host",
+  attention: 'Attention first',
+  triage: 'Triage',
+  host: 'By host',
 };
 const densityLabel: Record<Density, string> = {
-  compact: "Compact",
-  comfortable: "Comfortable",
-  expanded: "Expanded",
+  compact: 'Compact',
+  comfortable: 'Comfortable',
+  expanded: 'Expanded',
 };
-const sorts: readonly Sort[] = ["attention", "triage", "host"];
-const densities: readonly Density[] = ["compact", "comfortable", "expanded"];
+const sorts: readonly Sort[] = ['attention', 'triage', 'host'];
+const densities: readonly Density[] = ['compact', 'comfortable', 'expanded'];
 
 /* ── time ───────────────────────────────────────────────────────────────── */
 
-const pad = (n: number) => String(n).padStart(2, "0");
+const pad = (n: number) => String(n).padStart(2, '0');
 
 function clock(s: number) {
   if (s < 60) return `${s}s`;
@@ -74,34 +58,33 @@ function clock(s: number) {
 
 function ago(s: number) {
   const m = Math.floor(s / 60);
-  if (m < 1) return "now";
+  if (m < 1) return 'now';
   if (m < 60) return `${m}m ago`;
   return `${Math.floor(m / 60)}h ago`;
 }
 
 function clockText(state: AgentState, s: number) {
-  if (state === "blocked" || state === "running") return clock(s);
-  if (state === "done" || state === "failed") return ago(s);
-  return "—";
+  if (state === 'blocked' || state === 'running') return clock(s);
+  if (state === 'done' || state === 'failed') return ago(s);
+  return '—';
 }
 
 /** Minutes only, so a screen reader is not handed a new name every second. */
 function spokenTime(state: AgentState, s: number) {
   const m = Math.floor(s / 60);
-  const mins = m < 1 ? "under a minute" : m === 1 ? "1 minute" : `${m} minutes`;
-  if (state === "blocked") return `waiting ${mins}`;
-  if (state === "running") return `running ${mins}`;
-  if (state === "done" || state === "failed")
-    return m < 1 ? "just now" : `${mins} ago`;
-  return "";
+  const mins = m < 1 ? 'under a minute' : m === 1 ? '1 minute' : `${m} minutes`;
+  if (state === 'blocked') return `waiting ${mins}`;
+  if (state === 'running') return `running ${mins}`;
+  if (state === 'done' || state === 'failed') return m < 1 ? 'just now' : `${mins} ago`;
+  return '';
 }
 
 const clockTone: Record<AgentState, string> = {
-  blocked: "text-term-signal",
-  running: "text-term-ink-muted",
-  idle: "text-term-ink-dim",
-  done: "text-term-ink-muted",
-  failed: "text-term-bad",
+  blocked: 'text-term-signal',
+  running: 'text-term-ink-muted',
+  idle: 'text-term-ink-dim',
+  done: 'text-term-ink-muted',
+  failed: 'text-term-bad',
 };
 
 /* ── ordering ───────────────────────────────────────────────────────────── */
@@ -118,8 +101,8 @@ const triageRank: Record<AgentState, number> = {
 function byTriage(a: SidebarWorkspace, b: SidebarWorkspace) {
   const r = triageRank[a.state] - triageRank[b.state];
   if (r) return r;
-  if (a.state === "blocked") return b.seconds - a.seconds;
-  if (a.state === "idle") return 0;
+  if (a.state === 'blocked') return b.seconds - a.seconds;
+  if (a.state === 'idle') return 0;
   return a.seconds - b.seconds;
 }
 
@@ -127,11 +110,10 @@ type Group = { key: string; label: string | null; rows: SidebarWorkspace[] };
 
 function arrange(list: readonly SidebarWorkspace[], sort: Sort): Group[] {
   const sorted = [...list].sort(byTriage);
-  if (sort === "triage")
-    return sorted.length ? [{ key: "all", label: null, rows: sorted }] : [];
-  if (sort === "host") {
+  if (sort === 'triage') return sorted.length ? [{ key: 'all', label: null, rows: sorted }] : [];
+  if (sort === 'host') {
     const hosts = [...new Set(sorted.map((w) => w.host))].sort((a, b) =>
-      a === "local" ? -1 : b === "local" ? 1 : a.localeCompare(b),
+      a === 'local' ? -1 : b === 'local' ? 1 : a.localeCompare(b),
     );
     return hosts.map((h) => ({
       key: h,
@@ -141,26 +123,26 @@ function arrange(list: readonly SidebarWorkspace[], sort: Sort): Group[] {
   }
   const groups: Group[] = [
     {
-      key: "needs",
-      label: "Needs you",
-      rows: sorted.filter((w) => w.state === "blocked"),
+      key: 'needs',
+      label: 'Needs you',
+      rows: sorted.filter((w) => w.state === 'blocked'),
     },
     {
-      key: "running",
-      label: "Running",
-      rows: sorted.filter((w) => w.state === "running"),
+      key: 'running',
+      label: 'Running',
+      rows: sorted.filter((w) => w.state === 'running'),
     },
     {
-      key: "finished",
-      label: "Finished",
+      key: 'finished',
+      label: 'Finished',
       rows: sorted
-        .filter((w) => w.state === "done" || w.state === "failed")
+        .filter((w) => w.state === 'done' || w.state === 'failed')
         .sort((a, b) => a.seconds - b.seconds),
     },
     {
-      key: "idle",
-      label: "Idle",
-      rows: sorted.filter((w) => w.state === "idle"),
+      key: 'idle',
+      label: 'Idle',
+      rows: sorted.filter((w) => w.state === 'idle'),
     },
   ];
   return groups.filter((g) => g.rows.length);
@@ -171,27 +153,25 @@ function arrange(list: readonly SidebarWorkspace[], sort: Sort): Group[] {
 type Closed = { ws: SidebarWorkspace; index: number; wasSelected: boolean };
 
 /** One spring for every layout move: no bounce, ever. */
-const spring = { type: "spring", duration: 0.3, bounce: 0 } as const;
+const spring = { type: 'spring', duration: 0.3, bounce: 0 } as const;
 
 function LiveSidebar({ className }: { className?: string }) {
   const uid = useId();
   const optId = useCallback((id: string) => `${uid}-opt-${id}`, [uid]);
 
-  const [items, setItems] = useState<SidebarWorkspace[]>(() => [
-    ...sidebarWorkspaces,
-  ]);
-  const [selected, setSelected] = useState<string | null>("cmux-tui");
-  const [active, setActive] = useState<string | null>("cmux-tui");
+  const [items, setItems] = useState<SidebarWorkspace[]>(() => [...sidebarWorkspaces]);
+  const [selected, setSelected] = useState<string | null>('cmux-tui');
+  const [active, setActive] = useState<string | null>('cmux-tui');
   const [currentPane, setCurrentPane] = useState<Record<string, string>>({
-    "cmux-tui": "cmux-tui-claude",
+    'cmux-tui': 'cmux-tui-claude',
   });
   const [collapsed, setCollapsed] = useState(false);
-  const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<Sort>("attention");
-  const [density, setDensity] = useState<Density>("comfortable");
-  const [popover, setPopover] = useState<"bell" | "menu" | null>(null);
+  const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState<Sort>('attention');
+  const [density, setDensity] = useState<Density>('comfortable');
+  const [popover, setPopover] = useState<'bell' | 'menu' | null>(null);
   const [closed, setClosed] = useState<Closed | null>(null);
-  const [announce, setAnnounce] = useState("");
+  const [announce, setAnnounce] = useState('');
   const created = useRef(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
@@ -210,16 +190,14 @@ function LiveSidebar({ className }: { className?: string }) {
     let timer: number | undefined;
     let onScreen = false;
     const sync = () => {
-      const run = onScreen && document.visibilityState === "visible";
+      const run = onScreen && document.visibilityState === 'visible';
       if (run && timer === undefined) {
         timer = window.setInterval(() => {
           setItems((prev) =>
             prev.map((w) => ({
               ...w,
-              seconds: w.state === "idle" ? w.seconds : w.seconds + 1,
-              panes: w.panes?.map((p) =>
-                p.note ? p : { ...p, seconds: p.seconds + 1 },
-              ),
+              seconds: w.state === 'idle' ? w.seconds : w.seconds + 1,
+              panes: w.panes?.map((p) => (p.note ? p : { ...p, seconds: p.seconds + 1 })),
             })),
           );
         }, 1000);
@@ -233,10 +211,10 @@ function LiveSidebar({ className }: { className?: string }) {
       sync();
     });
     io.observe(el);
-    document.addEventListener("visibilitychange", sync);
+    document.addEventListener('visibilitychange', sync);
     return () => {
       io.disconnect();
-      document.removeEventListener("visibilitychange", sync);
+      document.removeEventListener('visibilitychange', sync);
       if (timer !== undefined) window.clearInterval(timer);
     };
   }, []);
@@ -252,22 +230,19 @@ function LiveSidebar({ className }: { className?: string }) {
     const q = filter.trim().toLowerCase();
     if (!q) return items;
     return items.filter((w) =>
-      [w.name, w.branch, w.agent, w.host].some((v) =>
-        v.toLowerCase().includes(q),
-      ),
+      [w.name, w.branch, w.agent, w.host].some((v) => v.toLowerCase().includes(q)),
     );
   }, [items, filter]);
 
   const groups = useMemo(() => arrange(visible, sort), [visible, sort]);
   const ordered = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
   const blocked = useMemo(
-    () => [...items].filter((w) => w.state === "blocked").sort(byTriage),
+    () => [...items].filter((w) => w.state === 'blocked').sort(byTriage),
     [items],
   );
-  const running = items.filter((w) => w.state === "running").length;
+  const running = items.filter((w) => w.state === 'running').length;
 
-  const showPanes = (w: SidebarWorkspace) =>
-    !!w.panes?.length && w.id === selected && !collapsed;
+  const showPanes = (w: SidebarWorkspace) => !!w.panes?.length && w.id === selected && !collapsed;
 
   /** Every option the list exposes, top to bottom: rows, then a selected row's panes. */
   const options = useMemo(() => {
@@ -295,10 +270,7 @@ function LiveSidebar({ className }: { className?: string }) {
     const list = collapsed ? railRef.current : listRef.current;
     const el = active ? document.getElementById(optId(active)) : null;
     if (!list || !el || !list.contains(el)) return;
-    const top =
-      el.getBoundingClientRect().top -
-      list.getBoundingClientRect().top +
-      list.scrollTop;
+    const top = el.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
     const bottom = top + el.offsetHeight;
     if (top < list.scrollTop) list.scrollTop = top - 4;
     else if (bottom > list.scrollTop + list.clientHeight)
@@ -357,16 +329,16 @@ function LiveSidebar({ className }: { className?: string }) {
     const ws: SidebarWorkspace = {
       id: `new-${n}`,
       name: `workspace-${n}`,
-      agent: "no agent",
-      state: "idle",
+      agent: 'no agent',
+      state: 'idle',
       seconds: 0,
-      branch: "main",
-      host: "local",
-      path: "~",
-      lines: [{ text: "$", tone: "dim" }],
+      branch: 'main',
+      host: 'local',
+      path: '~',
+      lines: [{ text: '$', tone: 'dim' }],
     };
     setItems((prev) => [...prev, ws]);
-    setFilter("");
+    setFilter('');
     choose(ws.id);
     setAnnounce(`Opened ${ws.name}.`);
   }, [choose]);
@@ -376,7 +348,7 @@ function LiveSidebar({ className }: { className?: string }) {
     const at = blocked.findIndex((w) => w.id === selected);
     const next = blocked[(at + 1) % blocked.length]!;
     choose(next.id);
-    setAnnounce(`${next.name}, ${spokenTime("blocked", next.seconds)}.`);
+    setAnnounce(`${next.name}, ${spokenTime('blocked', next.seconds)}.`);
   }, [blocked, selected, choose]);
 
   const applySort = useCallback((s: Sort) => {
@@ -393,7 +365,7 @@ function LiveSidebar({ className }: { className?: string }) {
      Carry focus across: from a list to the other layout's list, from
      anywhere else to the other layout's toggle. Without this, focus falls to
      the body and the next ⌘B goes nowhere. */
-  const refocus = useRef<"list" | "toggle" | null>(null);
+  const refocus = useRef<'list' | 'toggle' | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   const toggleCollapsed = useCallback(() => {
@@ -401,12 +373,10 @@ function LiveSidebar({ className }: { className?: string }) {
     const el = document.activeElement;
     if (rootRef.current?.contains(el)) {
       refocus.current =
-        listRef.current?.contains(el) || railRef.current?.contains(el)
-          ? "list"
-          : "toggle";
+        listRef.current?.contains(el) || railRef.current?.contains(el) ? 'list' : 'toggle';
     }
     setCollapsed((c) => {
-      setAnnounce(c ? "Sidebar expanded." : "Sidebar collapsed.");
+      setAnnounce(c ? 'Sidebar expanded.' : 'Sidebar collapsed.');
       return !c;
     });
   }, []);
@@ -414,9 +384,8 @@ function LiveSidebar({ className }: { className?: string }) {
   useEffect(() => {
     const to = refocus.current;
     refocus.current = null;
-    if (to === "list")
-      (collapsed ? railRef : listRef).current?.focus({ preventScroll: true });
-    else if (to === "toggle") toggleRef.current?.focus({ preventScroll: true });
+    if (to === 'list') (collapsed ? railRef : listRef).current?.focus({ preventScroll: true });
+    else if (to === 'toggle') toggleRef.current?.focus({ preventScroll: true });
   }, [collapsed]);
 
   /* ── keyboard ── */
@@ -429,19 +398,19 @@ function LiveSidebar({ className }: { className?: string }) {
     } else if (e.ctrlKey && e.metaKey && /^Digit[123]$/.test(e.code)) {
       e.preventDefault();
       applyDensity(densities[Number(e.code.slice(-1)) - 1]!);
-    } else if (mod && !e.altKey && e.key.toLowerCase() === "b") {
+    } else if (mod && !e.altKey && e.key.toLowerCase() === 'b') {
       e.preventDefault();
       toggleCollapsed();
-    } else if (mod && !e.altKey && e.key.toLowerCase() === "k") {
+    } else if (mod && !e.altKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       setPopover(null);
       setCollapsed(false);
       // The input only exists expanded; wait a frame for it.
       requestAnimationFrame(() => filterRef.current?.focus());
-    } else if (mod && !e.shiftKey && e.key.toLowerCase() === "z" && closed) {
+    } else if (mod && !e.shiftKey && e.key.toLowerCase() === 'z' && closed) {
       e.preventDefault();
       undo();
-    } else if (e.altKey && e.key === "Tab") {
+    } else if (e.altKey && e.key === 'Tab') {
       e.preventDefault();
       nextBlocked();
     }
@@ -454,11 +423,11 @@ function LiveSidebar({ className }: { className?: string }) {
       options.findIndex((o) => o.id === active),
     );
     let to: number | null = null;
-    if (e.key === "ArrowDown") to = Math.min(options.length - 1, at + 1);
-    else if (e.key === "ArrowUp") to = Math.max(0, at - 1);
-    else if (e.key === "Home") to = 0;
-    else if (e.key === "End") to = options.length - 1;
-    else if (e.key === "Delete" || e.key === "Backspace") {
+    if (e.key === 'ArrowDown') to = Math.min(options.length - 1, at + 1);
+    else if (e.key === 'ArrowUp') to = Math.max(0, at - 1);
+    else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = options.length - 1;
+    else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       const o = options[at];
       if (o) close(o.ws);
@@ -478,10 +447,9 @@ function LiveSidebar({ className }: { className?: string }) {
   const activeOpt = options.some((o) => o.id === active) ? active : null;
 
   const toolbarBtn =
-    "grid size-[1.375rem] shrink-0 place-items-center rounded-row text-term-ink-muted transition-[background-color,color,scale] duration-120 ease-out hover:bg-term-hover hover:text-term-ink-bright active:scale-[0.96] motion-reduce:transition-none";
+    'grid size-[1.375rem] shrink-0 place-items-center rounded-row text-term-ink-muted transition-[background-color,color,scale] duration-120 ease-out hover:bg-term-hover hover:text-term-ink-bright active:scale-[0.96] motion-reduce:transition-none';
 
-  const pane =
-    selectedWs?.panes?.find((p) => p.id === currentPane[selectedWs.id]) ?? null;
+  const pane = selectedWs?.panes?.find((p) => p.id === currentPane[selectedWs.id]) ?? null;
 
   return (
     <MotionConfig reducedMotion="user" transition={spring}>
@@ -490,12 +458,12 @@ function LiveSidebar({ className }: { className?: string }) {
           ref={rootRef}
           onKeyDown={onRootKey}
           className={cn(
-            "sidebar-live relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-e border-term-rule bg-term-rail font-mono",
+            'sidebar-live relative flex h-full min-h-0 shrink-0 flex-col overflow-hidden border-e border-term-rule bg-term-rail font-mono',
             // Width eases as a drawer. The expanded content is laid out at full
             // width throughout, so it is revealed and covered rather than
             // squeezed and reflowed on every frame.
-            "transition-[width] duration-240 ease-drawer motion-reduce:transition-none",
-            collapsed ? "w-[2.75rem]" : "w-full prose:w-[18.5rem]",
+            'transition-[width] duration-240 ease-drawer motion-reduce:transition-none',
+            collapsed ? 'w-[2.75rem]' : 'w-full prose:w-[18.5rem]',
             className,
           )}
         >
@@ -503,8 +471,8 @@ function LiveSidebar({ className }: { className?: string }) {
             {announce}
           </p>
           <p id={listDescId} className="sr-only">
-            Arrow keys move between workspaces. Delete closes the selected one.
-            Command B collapses the sidebar.
+            Arrow keys move between workspaces. Delete closes the selected one. Command B collapses
+            the sidebar.
           </p>
 
           {collapsed ? (
@@ -549,15 +517,15 @@ function LiveSidebar({ className }: { className?: string }) {
                       role="option"
                       aria-selected={on}
                       data-active={isActive(w.id) || undefined}
-                      aria-label={`${w.name}, ${stateLabel[w.state]}${spokenTime(w.state, w.seconds) ? `, ${spokenTime(w.state, w.seconds)}` : ""}`}
+                      aria-label={`${w.name}, ${stateLabel[w.state]}${spokenTime(w.state, w.seconds) ? `, ${spokenTime(w.state, w.seconds)}` : ''}`}
                       title={`${w.name} · ${clockText(w.state, w.seconds)}`}
                       onClick={() => {
                         choose(w.id);
                         railRef.current?.focus({ preventScroll: true });
                       }}
                       className={cn(
-                        "relative grid size-[2rem] shrink-0 cursor-pointer place-items-center rounded-control transition-[background-color] duration-120 ease-out motion-reduce:transition-none",
-                        on ? "bg-term-row-selected" : "hover:bg-term-hover",
+                        'relative grid size-[2rem] shrink-0 cursor-pointer place-items-center rounded-control transition-[background-color] duration-120 ease-out motion-reduce:transition-none',
+                        on ? 'bg-term-row-selected' : 'hover:bg-term-hover',
                       )}
                     >
                       {on && (
@@ -593,31 +561,26 @@ function LiveSidebar({ className }: { className?: string }) {
                   aria-label="Collapse sidebar"
                   aria-keyshortcuts="Meta+B"
                   title="Collapse sidebar  ⌘B"
-                  className={cn(
-                    toolbarBtn,
-                    "bg-term-row-selected text-term-ink-bright",
-                  )}
+                  className={cn(toolbarBtn, 'bg-term-row-selected text-term-ink-bright')}
                 >
                   <Glyph name="sidebar" className="size-[0.75rem]" />
                 </button>
                 <button
                   ref={bellRef}
                   type="button"
-                  onClick={() =>
-                    setPopover((p) => (p === "bell" ? null : "bell"))
-                  }
+                  onClick={() => setPopover((p) => (p === 'bell' ? null : 'bell'))}
                   aria-haspopup="dialog"
-                  aria-expanded={popover === "bell"}
+                  aria-expanded={popover === 'bell'}
                   aria-label={
                     blocked.length
                       ? `Needs you, ${blocked.length} waiting`
-                      : "Needs you, nothing waiting"
+                      : 'Needs you, nothing waiting'
                   }
                   title="Everything that needs you"
                   className={cn(
                     toolbarBtn,
-                    "relative",
-                    popover === "bell" && "bg-term-hover text-term-ink-bright",
+                    'relative',
+                    popover === 'bell' && 'bg-term-hover text-term-ink-bright',
                   )}
                 >
                   <Glyph name="bell" className="size-[0.75rem]" />
@@ -634,16 +597,14 @@ function LiveSidebar({ className }: { className?: string }) {
                 <button
                   ref={menuBtnRef}
                   type="button"
-                  onClick={() =>
-                    setPopover((p) => (p === "menu" ? null : "menu"))
-                  }
+                  onClick={() => setPopover((p) => (p === 'menu' ? null : 'menu'))}
                   aria-haspopup="menu"
-                  aria-expanded={popover === "menu"}
+                  aria-expanded={popover === 'menu'}
                   aria-label="Sort and density"
                   title="Sort ⌥⌘1–3 · Density ⌃⌘1–3"
                   className={cn(
                     toolbarBtn,
-                    popover === "menu" && "bg-term-hover text-term-ink-bright",
+                    popover === 'menu' && 'bg-term-hover text-term-ink-bright',
                   )}
                 >
                   <Glyph name="sort" className="size-[0.75rem]" />
@@ -669,10 +630,10 @@ function LiveSidebar({ className }: { className?: string }) {
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Escape" && filter) {
+                      if (e.key === 'Escape' && filter) {
                         e.preventDefault();
-                        setFilter("");
-                      } else if (e.key === "ArrowDown") {
+                        setFilter('');
+                      } else if (e.key === 'ArrowDown') {
                         e.preventDefault();
                         listRef.current?.focus();
                       }
@@ -687,7 +648,7 @@ function LiveSidebar({ className }: { className?: string }) {
                     <button
                       type="button"
                       onClick={() => {
-                        setFilter("");
+                        setFilter('');
                         filterRef.current?.focus();
                       }}
                       aria-label="Clear filter"
@@ -710,9 +671,7 @@ function LiveSidebar({ className }: { className?: string }) {
               <div className="flex shrink-0 items-center gap-[0.375rem] px-100 pb-75 text-[0.625rem]/[0.8125rem]">
                 <button
                   type="button"
-                  onClick={() =>
-                    applySort(sorts[(sorts.indexOf(sort) + 1) % sorts.length]!)
-                  }
+                  onClick={() => applySort(sorts[(sorts.indexOf(sort) + 1) % sorts.length]!)}
                   aria-label={`Sort: ${sortLabel[sort]}. Change sort.`}
                   aria-keyshortcuts="Alt+Meta+1 Alt+Meta+2 Alt+Meta+3"
                   className="flex shrink-0 items-center gap-50 whitespace-nowrap rounded-[0.25rem] bg-term-hover px-[0.375rem] py-25 text-term-ink-muted transition-[background-color,color,scale] duration-120 ease-out hover:bg-term-row-selected hover:text-term-ink-muted-lift active:scale-[0.96] motion-reduce:transition-none"
@@ -723,7 +682,7 @@ function LiveSidebar({ className }: { className?: string }) {
                 <span className="min-w-0 flex-1" />
                 <span className="min-w-0 truncate text-term-ink-dim">
                   {visible.length === items.length
-                    ? `${items.length} workspace${items.length === 1 ? "" : "s"}`
+                    ? `${items.length} workspace${items.length === 1 ? '' : 's'}`
                     : `${visible.length} of ${items.length}`}
                 </span>
               </div>
@@ -745,9 +704,7 @@ function LiveSidebar({ className }: { className?: string }) {
                       layout="position"
                       key={g.key}
                       role="group"
-                      aria-labelledby={
-                        g.label ? `${uid}-g-${g.key}` : undefined
-                      }
+                      aria-labelledby={g.label ? `${uid}-g-${g.key}` : undefined}
                       aria-label={g.label ? undefined : sortLabel[sort]}
                       className="flex flex-col gap-px"
                     >
@@ -759,9 +716,7 @@ function LiveSidebar({ className }: { className?: string }) {
                           <span className="font-medium uppercase tracking-[0.11em] text-term-ink-dim">
                             {g.label}
                           </span>
-                          <span className="text-term-ink-dim">
-                            {g.rows.length}
-                          </span>
+                          <span className="text-term-ink-dim">{g.rows.length}</span>
                           <span
                             aria-hidden="true"
                             className="h-px min-w-0 flex-1 bg-term-rule-quiet"
@@ -828,13 +783,12 @@ function LiveSidebar({ className }: { className?: string }) {
                 ) : visible.length === 0 ? (
                   <div className="flex flex-col items-start gap-75 px-100 py-200 text-[0.65625rem]/[0.875rem] text-term-ink-muted">
                     <p className="min-w-0 break-words">
-                      Nothing matches{" "}
-                      <span className="text-term-ink">{filter.trim()}</span>.
+                      Nothing matches <span className="text-term-ink">{filter.trim()}</span>.
                     </p>
                     <button
                       type="button"
                       onClick={() => {
-                        setFilter("");
+                        setFilter('');
                         filterRef.current?.focus();
                       }}
                       className="rounded-row bg-term-hover px-75 py-25 text-term-ink transition-[background-color,scale] duration-120 ease-out hover:bg-term-row-selected active:scale-[0.96] motion-reduce:transition-none"
@@ -859,8 +813,7 @@ function LiveSidebar({ className }: { className?: string }) {
                 {closed ? (
                   <>
                     <span className="min-w-0 truncate text-term-ink-muted">
-                      Closed{" "}
-                      <span className="text-term-ink">{closed.ws.name}</span>
+                      Closed <span className="text-term-ink">{closed.ws.name}</span>
                     </span>
                     <span className="min-w-0 flex-1" />
                     <button
@@ -876,22 +829,16 @@ function LiveSidebar({ className }: { className?: string }) {
                   <>
                     <span
                       className={cn(
-                        "whitespace-nowrap",
-                        blocked.length
-                          ? "text-term-signal"
-                          : "text-term-ink-dim",
+                        'whitespace-nowrap',
+                        blocked.length ? 'text-term-signal' : 'text-term-ink-dim',
                       )}
                     >
-                      {blocked.length
-                        ? `${blocked.length} need you`
-                        : "Nothing needs you"}
+                      {blocked.length ? `${blocked.length} need you` : 'Nothing needs you'}
                     </span>
                     <span aria-hidden="true" className="text-term-ink-dim">
                       ·
                     </span>
-                    <span className="min-w-0 truncate text-term-ink-dim">
-                      {running} running
-                    </span>
+                    <span className="min-w-0 truncate text-term-ink-dim">{running} running</span>
                     <span className="min-w-0 flex-1" />
                     <button
                       type="button"
@@ -907,7 +854,7 @@ function LiveSidebar({ className }: { className?: string }) {
                 )}
               </div>
 
-              {popover === "bell" && (
+              {popover === 'bell' && (
                 <BellList
                   rows={blocked}
                   selected={selected}
@@ -923,7 +870,7 @@ function LiveSidebar({ className }: { className?: string }) {
                   anchor={bellRef}
                 />
               )}
-              {popover === "menu" && (
+              {popover === 'menu' && (
                 <ViewMenu
                   sort={sort}
                   density={density}
@@ -948,12 +895,12 @@ function LiveSidebar({ className }: { className?: string }) {
 /* ── the main view beside it ────────────────────────────────────────────── */
 
 const lineTone = {
-  dim: "text-term-ink-muted",
-  base: "text-term-ink",
-  bright: "text-term-ink-bright",
-  signal: "text-term-signal",
-  good: "text-term-good",
-  bad: "text-term-bad",
+  dim: 'text-term-ink-muted',
+  base: 'text-term-ink',
+  bright: 'text-term-ink-bright',
+  signal: 'text-term-signal',
+  good: 'text-term-good',
+  bad: 'text-term-bad',
 } as const;
 
 /* ── rows ───────────────────────────────────────────────────────────────── */
@@ -978,8 +925,8 @@ function Row({
   const time = clockText(w.state, w.seconds);
   const spoken = spokenTime(w.state, w.seconds);
   // On the selected surface muted drops under 4.5:1, so the file lifts it.
-  const meta = on ? "text-term-ink-muted-lift" : "text-term-ink-muted";
-  const good = on ? "text-term-ink-muted-lift" : "text-term-good";
+  const meta = on ? 'text-term-ink-muted-lift' : 'text-term-ink-muted';
+  const good = on ? 'text-term-ink-muted-lift' : 'text-term-good';
   const sep = (
     <span aria-hidden="true" className="text-term-ink-dim">
       ·
@@ -998,15 +945,15 @@ function Row({
         spoken,
         w.agent,
         `branch ${w.branch}`,
-        w.host !== "local" && `on ${w.host}`,
+        w.host !== 'local' && `on ${w.host}`,
       ]
         .filter(Boolean)
-        .join(", ")}
+        .join(', ')}
       onClick={onSelect}
       className={cn(
-        "relative flex cursor-pointer flex-col gap-25 rounded-row py-50 pe-75 ps-100",
-        "transition-[background-color] duration-120 ease-out motion-reduce:transition-none",
-        on ? "bg-term-row-selected" : "hover:bg-term-hover",
+        'relative flex cursor-pointer flex-col gap-25 rounded-row py-50 pe-75 ps-100',
+        'transition-[background-color] duration-120 ease-out motion-reduce:transition-none',
+        on ? 'bg-term-row-selected' : 'hover:bg-term-hover',
       )}
     >
       {on && (
@@ -1021,8 +968,8 @@ function Row({
         <StatusDot state={w.state} className="size-[0.75rem]" />
         <span
           className={cn(
-            "min-w-0 flex-1 truncate text-[0.78125rem]/[1rem] font-medium",
-            on ? "text-term-ink-bright" : "text-term-ink",
+            'min-w-0 flex-1 truncate text-[0.78125rem]/[1rem] font-medium',
+            on ? 'text-term-ink-bright' : 'text-term-ink',
           )}
         >
           {w.name}
@@ -1036,7 +983,7 @@ function Row({
           <span
             aria-hidden="true"
             className={cn(
-              "text-[0.65625rem]/[0.875rem] tabular-nums transition-[opacity] duration-120 ease-out group-hover/clock:opacity-0 motion-reduce:transition-none",
+              'text-[0.65625rem]/[0.875rem] tabular-nums transition-[opacity] duration-120 ease-out group-hover/clock:opacity-0 motion-reduce:transition-none',
               clockTone[w.state],
             )}
           >
@@ -1050,13 +997,13 @@ function Row({
               onClose();
             }}
             className={cn(
-              "absolute end-75 top-1/2 grid size-[1.125rem] -translate-y-1/2 place-items-center rounded-[0.25rem] text-term-ink-muted",
-              on ? "hover:bg-term-rule" : "hover:bg-term-row-selected",
-              "hover:text-term-ink-bright",
+              'absolute end-75 top-1/2 grid size-[1.125rem] -translate-y-1/2 place-items-center rounded-[0.25rem] text-term-ink-muted',
+              on ? 'hover:bg-term-rule' : 'hover:bg-term-row-selected',
+              'hover:text-term-ink-bright',
               // Icon swap: opacity, scale and blur together.
-              "pointer-events-none scale-[0.25] opacity-0 blur-[4px]",
-              "transition-[opacity,scale,filter,background-color] duration-120 ease-out motion-reduce:transition-none",
-              "group-hover/clock:pointer-events-auto group-hover/clock:scale-100 group-hover/clock:opacity-100 group-hover/clock:blur-none",
+              'pointer-events-none scale-[0.25] opacity-0 blur-[4px]',
+              'transition-[opacity,scale,filter,background-color] duration-120 ease-out motion-reduce:transition-none',
+              'group-hover/clock:pointer-events-auto group-hover/clock:scale-100 group-hover/clock:opacity-100 group-hover/clock:blur-none',
             )}
           >
             <Glyph name="close" className="size-[0.625rem]" />
@@ -1067,22 +1014,17 @@ function Row({
       {/* Context line. Wraps instead of clipping, and the wrapped line is cut
           off, so fields leave from the right in the order the file settles
           on: ports, then diff, then branch. Nothing is ever half shown. */}
-      {density !== "compact" && (
+      {density !== 'compact' && (
         <span
           aria-hidden="true"
           className="flex h-[0.875rem] flex-wrap items-center gap-x-[0.375rem] overflow-hidden ps-[0.9375rem] text-[0.65625rem]/[0.875rem]"
         >
-          <span
-            className={cn(
-              "shrink-0",
-              on ? "text-term-ink-bright" : "text-term-ink",
-            )}
-          >
+          <span className={cn('shrink-0', on ? 'text-term-ink-bright' : 'text-term-ink')}>
             {w.agent}
           </span>
           <span className="flex shrink-0 items-center gap-[0.375rem]">
             {sep}
-            <span className={cn("flex items-center gap-[0.1875rem]", meta)}>
+            <span className={cn('flex items-center gap-[0.1875rem]', meta)}>
               <Glyph name="branch" className="size-[0.625rem]" />
               {w.branch}
             </span>
@@ -1090,7 +1032,7 @@ function Row({
           {w.panes?.length ? (
             <span className="flex shrink-0 items-center gap-[0.375rem]">
               {sep}
-              <span className={cn("flex items-center gap-[0.1875rem]", meta)}>
+              <span className={cn('flex items-center gap-[0.1875rem]', meta)}>
                 <Glyph name="panes" className="size-[0.625rem]" />
                 {w.panes.length}
               </span>
@@ -1111,12 +1053,12 @@ function Row({
         </span>
       )}
 
-      {density === "expanded" && (
+      {density === 'expanded' && (
         <span
           aria-hidden="true"
           className={cn(
-            "truncate ps-[0.9375rem] text-[0.65625rem]/[0.875rem]",
-            on ? "text-term-ink-muted-lift" : "text-term-ink-dim",
+            'truncate ps-[0.9375rem] text-[0.65625rem]/[0.875rem]',
+            on ? 'text-term-ink-muted-lift' : 'text-term-ink-dim',
           )}
         >
           {w.path}
@@ -1150,32 +1092,29 @@ function PaneRow({
         `${p.agent} pane`,
         stateLabel[p.state],
         p.note ?? spokenTime(p.state, p.seconds),
-        current && "showing",
+        current && 'showing',
       ]
         .filter(Boolean)
-        .join(", ")}
+        .join(', ')}
       onClick={onSelect}
       className={cn(
-        "flex cursor-pointer items-center gap-[0.4375rem] rounded-row py-50 pe-75 ps-[1.625rem]",
-        "transition-[background-color] duration-120 ease-out motion-reduce:transition-none",
-        current ? "bg-term-hover" : "hover:bg-term-hover",
+        'flex cursor-pointer items-center gap-[0.4375rem] rounded-row py-50 pe-75 ps-[1.625rem]',
+        'transition-[background-color] duration-120 ease-out motion-reduce:transition-none',
+        current ? 'bg-term-hover' : 'hover:bg-term-hover',
       )}
     >
       <StatusDot state={p.state} className="size-[0.75rem]" />
       <span
         className={cn(
-          "min-w-0 flex-1 truncate text-[0.6875rem]/[0.875rem]",
-          current ? "text-term-ink-bright" : "text-term-ink-muted",
+          'min-w-0 flex-1 truncate text-[0.6875rem]/[0.875rem]',
+          current ? 'text-term-ink-bright' : 'text-term-ink-muted',
         )}
       >
         {p.agent}
       </span>
       <span
         aria-hidden="true"
-        className={cn(
-          "shrink-0 text-[0.65625rem]/[0.875rem]",
-          clockTone[p.state],
-        )}
+        className={cn('shrink-0 text-[0.65625rem]/[0.875rem]', clockTone[p.state])}
       >
         {time}
       </span>
@@ -1197,8 +1136,8 @@ function useDismiss(
       if (ref.current?.contains(t) || anchor.current?.contains(t)) return;
       onDismiss(false);
     };
-    document.addEventListener("pointerdown", down);
-    return () => document.removeEventListener("pointerdown", down);
+    document.addEventListener('pointerdown', down);
+    return () => document.removeEventListener('pointerdown', down);
   }, [ref, anchor, onDismiss]);
 }
 
@@ -1207,17 +1146,17 @@ function moveFocus(e: React.KeyboardEvent<HTMLElement>, selector: string) {
   const items = [...e.currentTarget.querySelectorAll<HTMLElement>(selector)];
   const at = items.indexOf(document.activeElement as HTMLElement);
   let to = -1;
-  if (e.key === "ArrowDown") to = (at + 1) % items.length;
-  else if (e.key === "ArrowUp") to = (at - 1 + items.length) % items.length;
-  else if (e.key === "Home") to = 0;
-  else if (e.key === "End") to = items.length - 1;
+  if (e.key === 'ArrowDown') to = (at + 1) % items.length;
+  else if (e.key === 'ArrowUp') to = (at - 1 + items.length) % items.length;
+  else if (e.key === 'Home') to = 0;
+  else if (e.key === 'End') to = items.length - 1;
   if (to < 0) return;
   e.preventDefault();
   items[to]?.focus();
 }
 
 const popoverMotion =
-  "transition-[opacity,translate] duration-180 ease-out starting:-translate-y-50 starting:opacity-0 motion-reduce:transition-none";
+  'transition-[opacity,translate] duration-180 ease-out starting:-translate-y-50 starting:opacity-0 motion-reduce:transition-none';
 
 function BellList({
   rows,
@@ -1238,8 +1177,8 @@ function BellList({
 
   useEffect(() => {
     (
-      ref.current?.querySelector<HTMLElement>("[data-item]") ??
-      ref.current?.querySelector<HTMLElement>("button")
+      ref.current?.querySelector<HTMLElement>('[data-item]') ??
+      ref.current?.querySelector<HTMLElement>('button')
     )?.focus();
   }, []);
 
@@ -1249,30 +1188,24 @@ function BellList({
       role="dialog"
       aria-labelledby={headId}
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
+        if (e.key === 'Escape') {
           e.preventDefault();
           e.stopPropagation();
           onDismiss(true);
-        } else moveFocus(e, "[data-item]");
+        } else moveFocus(e, '[data-item]');
       }}
       className={cn(
-        "absolute start-75 top-[2.375rem] z-20 flex w-[calc(100%-1rem)] max-w-[17.5rem] flex-col gap-px overflow-hidden rounded-control border border-term-rule bg-term-rail px-50 pb-75 shadow-[0_6px_28px_0_rgb(0_0_0/0.5)]",
+        'absolute start-75 top-[2.375rem] z-20 flex w-[calc(100%-1rem)] max-w-[17.5rem] flex-col gap-px overflow-hidden rounded-control border border-term-rule bg-term-rail px-50 pb-75 shadow-[0_6px_28px_0_rgb(0_0_0/0.5)]',
         popoverMotion,
       )}
     >
       <div className="flex items-start">
         <div className="flex min-w-0 flex-1 items-center gap-75 self-stretch px-100 pb-50 pt-75 text-[0.59375rem]/[0.75rem]">
-          <span
-            id={headId}
-            className="font-medium uppercase tracking-[0.11em] text-term-ink-dim"
-          >
+          <span id={headId} className="font-medium uppercase tracking-[0.11em] text-term-ink-dim">
             Needs you
           </span>
           <span className="text-term-ink-dim">{rows.length}</span>
-          <span
-            aria-hidden="true"
-            className="h-px min-w-0 flex-1 bg-term-rule-quiet"
-          />
+          <span aria-hidden="true" className="h-px min-w-0 flex-1 bg-term-rule-quiet" />
         </div>
         {/* Level with the label: closes without switching. */}
         <button
@@ -1296,11 +1229,9 @@ function BellList({
               onClick={() => onPick(w.id)}
               aria-label={`${w.name}, ${spokenTime(w.state, w.seconds)}, ${w.agent}. Switch to it.`}
               className={cn(
-                "relative flex flex-col gap-25 rounded-row py-50 pe-75 ps-100 text-start",
-                "transition-[background-color] duration-120 ease-out motion-reduce:transition-none",
-                on
-                  ? "bg-term-row-selected"
-                  : "hover:bg-term-hover focus-visible:bg-term-hover",
+                'relative flex flex-col gap-25 rounded-row py-50 pe-75 ps-100 text-start',
+                'transition-[background-color] duration-120 ease-out motion-reduce:transition-none',
+                on ? 'bg-term-row-selected' : 'hover:bg-term-hover focus-visible:bg-term-hover',
               )}
             >
               {on && (
@@ -1310,8 +1241,8 @@ function BellList({
                 <StatusDot state="blocked" className="size-[0.75rem]" />
                 <span
                   className={cn(
-                    "min-w-0 flex-1 truncate text-[0.78125rem]/[1rem] font-medium",
-                    on ? "text-term-ink-bright" : "text-term-ink",
+                    'min-w-0 flex-1 truncate text-[0.78125rem]/[1rem] font-medium',
+                    on ? 'text-term-ink-bright' : 'text-term-ink',
                   )}
                 >
                   {w.name}
@@ -1321,14 +1252,12 @@ function BellList({
                 </span>
               </span>
               <span className="flex h-[0.875rem] flex-wrap items-center gap-x-[0.375rem] overflow-hidden ps-[0.9375rem] text-[0.65625rem]/[0.875rem]">
-                <span className={on ? "text-term-ink-bright" : "text-term-ink"}>
-                  {w.agent}
-                </span>
+                <span className={on ? 'text-term-ink-bright' : 'text-term-ink'}>{w.agent}</span>
                 <span className="text-term-ink-dim">·</span>
                 <span
                   className={cn(
-                    "flex items-center gap-[0.1875rem]",
-                    on ? "text-term-ink-muted-lift" : "text-term-ink-muted",
+                    'flex items-center gap-[0.1875rem]',
+                    on ? 'text-term-ink-muted-lift' : 'text-term-ink-muted',
                   )}
                 >
                   <Glyph name="branch" className="size-[0.625rem]" />
@@ -1378,12 +1307,7 @@ function ViewMenu({
     ref.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
   }, []);
 
-  const item = (
-    checked: boolean,
-    label: string,
-    keys: string,
-    onPick: () => void,
-  ) => (
+  const item = (checked: boolean, label: string, keys: string, onPick: () => void) => (
     <button
       key={label}
       type="button"
@@ -1397,11 +1321,8 @@ function ViewMenu({
     >
       {/* The check is a glyph, not a colour: the current one reads in any
           contrast mode. */}
-      <span
-        aria-hidden="true"
-        className="w-[0.75rem] shrink-0 text-term-ink-bright"
-      >
-        {checked ? "✓" : ""}
+      <span aria-hidden="true" className="w-[0.75rem] shrink-0 text-term-ink-bright">
+        {checked ? '✓' : ''}
       </span>
       <span className="min-w-0 flex-1">{label}</span>
       <span aria-hidden="true" className="shrink-0 text-term-ink-dim">
@@ -1416,14 +1337,14 @@ function ViewMenu({
       role="menu"
       aria-label="Sort and density"
       onKeyDown={(e) => {
-        if (e.key === "Escape" || e.key === "Tab") {
-          if (e.key === "Escape") e.preventDefault();
+        if (e.key === 'Escape' || e.key === 'Tab') {
+          if (e.key === 'Escape') e.preventDefault();
           e.stopPropagation();
-          onDismiss(e.key === "Escape");
+          onDismiss(e.key === 'Escape');
         } else moveFocus(e, '[role="menuitemradio"]');
       }}
       className={cn(
-        "absolute end-[0.625rem] top-[2.375rem] z-20 flex w-[13rem] flex-col overflow-hidden rounded-control border border-term-rule bg-term-rail p-50 shadow-[0_6px_28px_0_rgb(0_0_0/0.5)]",
+        'absolute end-[0.625rem] top-[2.375rem] z-20 flex w-[13rem] flex-col overflow-hidden rounded-control border border-term-rule bg-term-rail p-50 shadow-[0_6px_28px_0_rgb(0_0_0/0.5)]',
         popoverMotion,
       )}
     >
@@ -1431,22 +1352,15 @@ function ViewMenu({
         Sort
       </p>
       <div role="group" aria-label="Sort" className="flex flex-col">
-        {sorts.map((s, i) =>
-          item(sort === s, sortLabel[s], `⌥⌘${i + 1}`, () => onSort(s)),
-        )}
+        {sorts.map((s, i) => item(sort === s, sortLabel[s], `⌥⌘${i + 1}`, () => onSort(s)))}
       </div>
-      <span
-        aria-hidden="true"
-        className="mx-75 my-50 h-px bg-term-rule-quiet"
-      />
+      <span aria-hidden="true" className="mx-75 my-50 h-px bg-term-rule-quiet" />
       <p className="px-75 pb-25 pt-25 text-[0.59375rem]/[0.75rem] font-medium uppercase tracking-[0.11em] text-term-ink-dim">
         Density
       </p>
       <div role="group" aria-label="Density" className="flex flex-col">
         {densities.map((d, i) =>
-          item(density === d, densityLabel[d], `⌃⌘${i + 1}`, () =>
-            onDensity(d),
-          ),
+          item(density === d, densityLabel[d], `⌃⌘${i + 1}`, () => onDensity(d)),
         )}
       </div>
     </div>
@@ -1460,23 +1374,17 @@ function ViewMenu({
  * something. Display only: it takes no focus, and below the prose breakpoint
  * it gives its width to the sidebar.
  */
-function MainView({
-  ws,
-  pane,
-}: {
-  ws: SidebarWorkspace | null;
-  pane: SidebarPane | null;
-}) {
-  const failedPane = pane?.state === "failed";
-  const waiting = !failedPane && ws?.state === "blocked";
+function MainView({ ws, pane }: { ws: SidebarWorkspace | null; pane: SidebarPane | null }) {
+  const failedPane = pane?.state === 'failed';
+  const waiting = !failedPane && ws?.state === 'blocked';
   const lines = failedPane
     ? [
-        { text: `$ ${pane.agent}`, tone: "dim" as const },
+        { text: `$ ${pane.agent}`, tone: 'dim' as const },
         {
-          text: `✕ ${pane.note ?? "exited"}: session expired`,
-          tone: "bad" as const,
+          text: `✕ ${pane.note ?? 'exited'}: session expired`,
+          tone: 'bad' as const,
         },
-        { text: `run ${pane.agent} login, then retry`, tone: "dim" as const },
+        { text: `run ${pane.agent} login, then retry`, tone: 'dim' as const },
       ]
     : (ws?.lines ?? []);
 
@@ -1494,9 +1402,7 @@ function MainView({
             <span className="text-term-ink-bright">{ws.name}</span>
             <span className="text-term-ink-dim">·</span>
             <span>{pane?.agent ?? ws.agent}</span>
-            <span className="ms-auto truncate text-term-ink-dim">
-              {ws.path}
-            </span>
+            <span className="ms-auto truncate text-term-ink-dim">{ws.path}</span>
           </>
         ) : (
           <span>No workspace selected</span>
@@ -1504,7 +1410,7 @@ function MainView({
       </div>
       <div className="mt-auto flex min-h-0 flex-col gap-25 px-200 py-200 text-[0.71875rem]/[1.125rem]">
         {lines.map((l, i) => (
-          <span key={i} className={cn("truncate", lineTone[l.tone ?? "base"])}>
+          <span key={i} className={cn('truncate', lineTone[l.tone ?? 'base'])}>
             {l.text}
           </span>
         ))}
@@ -1523,8 +1429,8 @@ export function SidebarWindow({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "flex h-[36rem] flex-col overflow-hidden rounded-card border border-term-rule bg-term text-start prose:h-[43.75rem]",
-        "shadow-[0_24px_60px_-20px_rgb(0_0_0/0.55)]",
+        'flex h-[36rem] flex-col overflow-hidden rounded-card border border-term-rule bg-term text-start prose:h-[43.75rem]',
+        'shadow-[0_24px_60px_-20px_rgb(0_0_0/0.55)]',
         className,
       )}
     >
@@ -1537,7 +1443,7 @@ export function SidebarWindow({ className }: { className?: string }) {
           <span className="size-[0.5rem] rounded-pill bg-term-rule-strong" />
           <span className="size-[0.5rem] rounded-pill bg-term-rule-strong" />
         </span>
-        <span className="truncate text-term-ink-muted">{">_"} cmux</span>
+        <span className="truncate text-term-ink-muted">{'>_'} cmux</span>
       </div>
       <LiveSidebar />
     </div>

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowUpRight } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/lib/cn';
+import { Wordmark } from '@/components/wordmark';
 import { ThemeToggle } from '@/components/interactive';
 import { navCards, site } from '@/content/site';
 
@@ -104,12 +105,15 @@ export function CardNav() {
           {/* Centred on wide screens, leading on narrow ones — as the original. */}
           <a
             href="#top"
+            aria-label="cmux, back to top"
             className={cn(
-              'order-1 font-mono text-lg font-medium tracking-tight text-ink prose:order-none',
+              // The mark is sized in em, so the link's font size is its height
+              // knob: 1.05rem tall, about a hundred pixels wide at this root.
+              'order-1 text-[1.05rem] text-ink prose:order-none',
               'prose:absolute prose:left-1/2 prose:top-1/2 prose:-translate-x-1/2 prose:-translate-y-1/2',
             )}
           >
-            cmux
+            <Wordmark />
           </a>
 
           <div className="order-3 flex items-center gap-75 prose:order-none">

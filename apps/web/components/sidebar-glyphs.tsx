@@ -1,4 +1,4 @@
-import { cn } from "@/lib/cn";
+import { cn } from '@/lib/cn';
 
 /**
  * The sidebar's glyphs and status dots, from the cmux Sidebar file in Figma.
@@ -19,7 +19,7 @@ import { cn } from "@/lib/cn";
  */
 
 export type GlyphName =
-  "branch" | "panes" | "sort" | "find" | "plus" | "close" | "sidebar" | "bell";
+  'branch' | 'panes' | 'sort' | 'find' | 'plus' | 'close' | 'sidebar' | 'bell';
 
 const glyphs: Record<GlyphName, React.ReactNode> = {
   branch: (
@@ -38,13 +38,7 @@ const glyphs: Record<GlyphName, React.ReactNode> = {
       <path d="M6.7 1.9V10.1" strokeWidth="1.2" />
     </>
   ),
-  sort: (
-    <path
-      d="M1.9 3.1H10.1M1.9 6H7.2M1.9 8.9H4.8"
-      strokeWidth="1.3"
-      strokeLinecap="round"
-    />
-  ),
+  sort: <path d="M1.9 3.1H10.1M1.9 6H7.2M1.9 8.9H4.8" strokeWidth="1.3" strokeLinecap="round" />,
   find: (
     <>
       <path
@@ -54,9 +48,7 @@ const glyphs: Record<GlyphName, React.ReactNode> = {
       <path d="M7.9 7.9L10.3 10.3" strokeWidth="1.3" strokeLinecap="round" />
     </>
   ),
-  plus: (
-    <path d="M6 2.2V9.8M2.2 6H9.8" strokeWidth="1.3" strokeLinecap="round" />
-  ),
+  plus: <path d="M6 2.2V9.8M2.2 6H9.8" strokeWidth="1.3" strokeLinecap="round" />,
   close: (
     <path
       d="M2.8 2.8L9.2 9.2M9.2 2.8L2.8 9.2"
@@ -86,20 +78,14 @@ const glyphs: Record<GlyphName, React.ReactNode> = {
 };
 
 /** A 12px-grid stroke glyph. Size it with a size-* class; colour with text-*. */
-export function Glyph({
-  name,
-  className,
-}: {
-  name: GlyphName;
-  className?: string;
-}) {
+export function Glyph({ name, className }: { name: GlyphName; className?: string }) {
   return (
     <svg
       viewBox="0 0 12 12"
       fill="none"
       stroke="currentColor"
       aria-hidden="true"
-      className={cn("shrink-0", className)}
+      className={cn('shrink-0', className)}
     >
       {glyphs[name]}
     </svg>
@@ -108,7 +94,7 @@ export function Glyph({
 
 /* ── status ─────────────────────────────────────────────────────────────── */
 
-export type AgentState = "blocked" | "running" | "idle" | "done" | "failed";
+export type AgentState = 'blocked' | 'running' | 'idle' | 'done' | 'failed';
 
 /**
  * Every state has its own shape as well as its own colour, so none of them is
@@ -157,34 +143,28 @@ const dots: Record<AgentState, React.ReactNode> = {
 
 /** One meaning per hue. Running and idle are neutral on purpose. */
 export const stateTone: Record<AgentState, string> = {
-  blocked: "text-term-signal",
-  running: "text-term-ink-muted",
-  idle: "text-term-ink-dim",
-  done: "text-term-good",
-  failed: "text-term-bad",
+  blocked: 'text-term-signal',
+  running: 'text-term-ink-muted',
+  idle: 'text-term-ink-dim',
+  done: 'text-term-good',
+  failed: 'text-term-bad',
 };
 
 export const stateLabel: Record<AgentState, string> = {
-  blocked: "Needs you",
-  running: "Running",
-  idle: "Idle",
-  done: "Finished",
-  failed: "Failed",
+  blocked: 'Needs you',
+  running: 'Running',
+  idle: 'Idle',
+  done: 'Finished',
+  failed: 'Failed',
 };
 
-export function StatusDot({
-  state,
-  className,
-}: {
-  state: AgentState;
-  className?: string;
-}) {
+export function StatusDot({ state, className }: { state: AgentState; className?: string }) {
   return (
     <svg
       viewBox="0 0 12 12"
       fill="none"
       aria-hidden="true"
-      className={cn("shrink-0", stateTone[state], className)}
+      className={cn('shrink-0', stateTone[state], className)}
     >
       {dots[state]}
     </svg>
