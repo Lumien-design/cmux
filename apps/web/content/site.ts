@@ -45,6 +45,7 @@ export const navCards = [
   {
     label: 'How it works',
     links: [
+      { label: 'The sidebar', href: '#sidebar' },
       { label: 'CLI and socket API', href: '#program' },
       { label: 'Keyboard shortcuts', href: '#shortcuts' },
       { label: 'Built on libghostty', href: '#foundation' },
@@ -176,6 +177,47 @@ export const panels = {
      appends the keyboard hint to it. */
   label: 'Five states of the cmux window',
   order: ['attention', 'organize', 'browser', 'remote', 'program'],
+} as const;
+
+/**
+ * The new sidebar, shown live. The notes are the reasoning from the design
+ * file, rewritten for a reader rather than a reviewer. Every behaviour named
+ * here is one the demo actually does.
+ */
+export const sidebar = {
+  eyebrow: 'The new sidebar',
+  heading: 'Every agent, ranked by who is waiting on you.',
+  body: 'Nine workspaces, sorted into what needs you, what is running and what has finished, each with its own clock. This one is live. Pick a row, filter, sort, fold it away, close one.',
+  notes: [
+    {
+      title: 'Ranked, not just flagged.',
+      text: 'Blocked agents sit at the top, longest wait first, with the clock in blue. Three identical labels would tell you nothing about which one to answer.',
+    },
+    {
+      title: 'Selected and blocked, both readable.',
+      text: 'A neutral bar says where you are. The blue dot and the blue clock say who is waiting. Colour carries state and the surface carries selection, so neither hides the other.',
+    },
+    {
+      title: 'Collapsed keeps reporting.',
+      text: 'Command B folds the list into a rail of dots in the same order, with the count of blocked agents at the foot. You give up the branch and the diff, not your awareness.',
+    },
+    {
+      title: 'Close from the clock.',
+      text: 'Point at a clock and a close button takes its place, so nothing on the line shifts. The row below moves up, the way closing a tab does, and Undo stays in the footer for a moment.',
+    },
+    {
+      title: 'The bell has a way out.',
+      text: 'The bell lists everything waiting on you, longest first. Return switches to one. Escape closes the list without moving you.',
+    },
+  ],
+  keys: [
+    { keys: ['↑', '↓'], label: 'Move' },
+    { keys: ['⌘', 'B'], label: 'Collapse' },
+    { keys: ['⌘', 'K'], label: 'Filter' },
+    { keys: ['⌫'], label: 'Close' },
+    { keys: ['⌥', '⌘', '1–3'], label: 'Sort' },
+    { keys: ['⌃', '⌘', '1–3'], label: 'Density' },
+  ],
 } as const;
 
 export const programmable = {
