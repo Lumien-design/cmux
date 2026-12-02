@@ -226,9 +226,14 @@ function place(order: readonly string[], id: string, target: string, after: bool
   return out;
 }
 
-/** Hold still this long to pick a row up; move further than SLOP first and it stays a click. */
-const HOLD_MS = 100;
-const SLOP_PX = 4;
+/**
+ * Hold still this long to pick a row up; move further than the slop first and
+ * it stays a click, or on touch a scroll. A finger needs a longer hold and more
+ * room than a mouse: a quick touch and move has to stay a swipe, and nobody
+ * holds a fingertip within four pixels.
+ */
+const HOLD_MS = { mouse: 100, touch: 250 } as const;
+const SLOP_PX = { mouse: 4, touch: 8 } as const;
 /** Matches duration-240: the row settles, then the order commits. */
 const SETTLE_MS = 240;
 
@@ -268,7 +273,15 @@ function LiveSidebar({ className }: { className?: string }) {
   /** One frame with transitions off, so offsets reset as the new order lands. */
   const [settling, setSettling] = useState(false);
   const rowEls = useRef(new Map<string, HTMLDivElement>());
-  const press = useRef<{ id: string; x: number; y: number; timer: number } | null>(null);
+  const press = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    timer: number;
+    touch: boolean;
+  } | null>(null);
+  /** True from pick up to drop. Read by the touchmove guard, outside React. */
+  const dragging = useRef(false);
   const swallowClick = useRef(false);
   const created = useRef(0);
 
@@ -527,13 +540,24 @@ function LiveSidebar({ className }: { className?: string }) {
 
   const cancelLift = useCallback(() => {
     clearPress();
+    dragging.current = false;
     setLift(null);
   }, []);
 
   /** Measures every visible row once, in the list's scroll space, then lifts. */
-  const pickUp = (id: string, pointerId: number, el: HTMLElement, startY: number) => {
+  const pickUp = (
+    id: string,
+    pointerId: number,
+    el: HTMLElement,
+    startY: number,
+    touch: boolean,
+  ) => {
     const list = listRef.current;
     if (!list) return;
+    dragging.current = true;
+    // A short tick where the platform allows it, as the macOS sidebar does
+    // with its haptic. Android only; iOS has no web vibration.
+    if (touch) navigator.vibrate?.(8);
     const base = list.getBoundingClientRect().top - list.scrollTop;
     const ids = ordered.map((w) => w.id);
     const frames: Lift['frames'] = {};
@@ -565,6 +589,7 @@ function LiveSidebar({ className }: { className?: string }) {
     // The row already sits in its new slot, so the order changes with
     // transitions off for one frame and nothing jumps.
     setSettling(true);
+    dragging.current = false;
     setTriageOrder((prev) =>
       target ? place(prev, id, target, false) : last ? place(prev, id, last, true) : prev,
     );
@@ -577,11 +602,14 @@ function LiveSidebar({ className }: { className?: string }) {
     const p = planDrag(lift);
     swallowClick.current = true;
     if (!p) {
+      dragging.current = false;
       setLift(null);
       return;
     }
     const name = items.find((w) => w.id === lift.id)?.name ?? lift.id;
     setAnnounce(`${name}, ${p.insertion + 1} of ${lift.ids.length}.`);
+    // The row is on its way down: the page can scroll again.
+    dragging.current = false;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       commit(lift.id, p);
       return;
@@ -590,32 +618,58 @@ function LiveSidebar({ className }: { className?: string }) {
     window.setTimeout(() => commit(lift.id, p), SETTLE_MS);
   }, [lift, items, commit]);
 
-  /** Pointer handlers for one row's wrapper. Only live in triage, mouse and pen. */
+  /**
+   * Once a row is lifted the finger belongs to the drag, so the list and the
+   * page must not scroll under it. touch-action is fixed when a touch starts,
+   * and at that point nobody knows a hold is coming, so it stays scrollable
+   * and the scroll is cancelled from the moment of lift instead. Non-passive on
+   * purpose; it does nothing at all unless a row is lifted.
+   */
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const guard = (e: TouchEvent) => {
+      if (dragging.current && e.cancelable) e.preventDefault();
+    };
+    list.addEventListener('touchmove', guard, { passive: false });
+    return () => list.removeEventListener('touchmove', guard);
+  }, [collapsed]);
+
+  /** Pointer handlers for one row's wrapper. Only live in triage: mouse, pen and touch. */
   const dragProps = (id: string) =>
     sort !== 'triage'
       ? {}
       : {
           onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
-            if (e.button !== 0 || e.pointerType === 'touch' || lift) return;
+            // A new press starts clean: a touch drop may never have produced
+            // the click that would otherwise have reset this.
+            swallowClick.current = false;
+            if (e.button !== 0 || lift) return;
             if ((e.target as HTMLElement).closest('[data-close]')) return;
             const el = e.currentTarget;
             const { pointerId, clientX, clientY } = e;
+            const touch = e.pointerType === 'touch';
             clearPress();
             press.current = {
               id,
               x: clientX,
               y: clientY,
-              timer: window.setTimeout(() => {
-                press.current = null;
-                pickUp(id, pointerId, el, clientY);
-              }, HOLD_MS),
+              touch,
+              timer: window.setTimeout(
+                () => {
+                  press.current = null;
+                  pickUp(id, pointerId, el, clientY, touch);
+                },
+                touch ? HOLD_MS.touch : HOLD_MS.mouse,
+              ),
             };
           },
           onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
             const held = press.current;
             if (held && held.id === id) {
               // Moving before the hold completes means a click or a scroll.
-              if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > SLOP_PX) clearPress();
+              const slop = held.touch ? SLOP_PX.touch : SLOP_PX.mouse;
+              if (Math.hypot(e.clientX - held.x, e.clientY - held.y) > slop) clearPress();
               return;
             }
             if (!lift || lift.id !== id || lift.landing !== null) return;
@@ -631,6 +685,10 @@ function LiveSidebar({ className }: { className?: string }) {
           },
           onPointerCancel: () => {
             if (lift?.id === id || press.current?.id === id) cancelLift();
+          },
+          // A long press would otherwise open the context menu on Android.
+          onContextMenu: (e: React.MouseEvent) => {
+            if (press.current || dragging.current) e.preventDefault();
           },
           onClickCapture: (e: React.MouseEvent) => {
             // The click that ends a drag is not a selection.
@@ -1020,6 +1078,9 @@ function LiveSidebar({ className }: { className?: string }) {
                                 }
                                 className={cn(
                                   'flex flex-col gap-px rounded-row',
+                                  // A held finger would select text or open the
+                                  // iOS callout instead of lifting the row.
+                                  sort === 'triage' && 'select-none [-webkit-touch-callout:none]',
                                   // The lifted row tracks the pointer exactly; the
                                   // rest scoot, and it eases only as it settles.
                                   (lifted && lift?.landing === null) || settling
