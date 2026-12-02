@@ -3,10 +3,10 @@ import {
   Globe,
   MagnifyingGlass,
   SidebarSimple,
-  GitBranch,
   HardDrives,
 } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/lib/cn';
+import { Glyph, StatusDot, type AgentState } from '@/components/sidebar-glyphs';
 
 /**
  * The cmux window, drawn in CSS.
@@ -32,23 +32,37 @@ import { cn } from '@/lib/cn';
  * what keeps the carousel safe: no focus can be scrolled out of view inside a
  * snap container, because there is nothing in there to focus.
  *
- * Two hues, no more. Blue means a pane is waiting for you. Green means git or
- * process health. Everything else that wants attention gets a glyph.
+ * One meaning per hue, from the sidebar file. Blue means a pane is waiting for
+ * you. Green means git or process health. Red means it failed. Everything else
+ * that wants attention gets a glyph, and every state has its own shape too.
  */
 
 export type Tone = 'dim' | 'base' | 'bright' | 'signal' | 'good';
 export type Line = { text: string; tone?: Tone };
 
+/**
+ * One sidebar row, in the shape of the Workspace Row component in Figma.
+ *
+ * State is what the agent is doing; `active` is what you are doing. They are
+ * independent on purpose, so a row can be selected and blocked at once and
+ * both still read: colour for state, a surface plus a neutral bar for
+ * selection.
+ */
 export type Workspace = {
   name: string;
-  path: string;
+  agent?: string;
+  state?: AgentState;
+  /** The clock: "4m12s" while blocked or running, "6m ago" once finished. */
+  elapsed?: string;
   branch?: string;
+  diff?: string;
+  panes?: number;
   pr?: { num: string; state: 'open' | 'draft' | 'checks' };
   ports?: readonly string[];
   host?: string;
+  /** Starts a group header above this row. */
   group?: string;
   active?: boolean;
-  waiting?: boolean;
 };
 
 export type RailIcon = 'sidebar' | 'palette' | 'bell' | 'browser';
@@ -224,20 +238,128 @@ function DetailPane({ d }: { d: Detail }) {
   );
 }
 
-function PrChip({ pr, on }: { pr: NonNullable<Workspace['pr']>; on?: boolean }) {
-  const glyph = pr.state === 'checks' ? '✓' : pr.state === 'draft' ? '◌' : '●';
+/**
+ * The sidebar row, drawn at the mock's scale.
+ *
+ * Geometry follows the Workspace Row component in Figma, in em so it tracks
+ * the window's own type size across breakpoints. The live version in
+ * sidebar.tsx is the same component with behaviour; this one is static, since
+ * the window is an image.
+ */
+
+const clockTone: Record<AgentState, string> = {
+  blocked: 'text-term-signal',
+  running: 'text-term-ink-muted',
+  idle: 'text-term-ink-dim',
+  done: 'text-term-ink-muted',
+  failed: 'text-term-bad',
+};
+
+function MockGroupHeader({ label, count }: { label: string; count: number }) {
   return (
-    <span
+    <p className="flex min-w-0 items-center gap-50 px-100 pb-25 pt-50 text-[0.8em] uppercase tracking-[0.11em] text-term-ink-dim">
+      <span className="truncate font-medium">{label}</span>
+      <span className="shrink-0 tracking-normal">{count}</span>
+      <span className="h-px min-w-0 flex-1 bg-term-rule-quiet" aria-hidden="true" />
+    </p>
+  );
+}
+
+function MockRow({ w }: { w: Workspace }) {
+  const state = w.state ?? 'idle';
+  const on = w.active;
+  // Figma's selected variant swaps green meta and muted meta for one lifted
+  // neutral: the selected surface drops muted under 4.5:1, and green on it
+  // competes with the blue clock for the eye.
+  const meta = on ? 'text-term-ink-muted-lift' : 'text-term-ink-muted';
+  const good = on ? 'text-term-ink-muted-lift' : 'text-term-good';
+  const sep = <span className="text-term-ink-dim">·</span>;
+
+  return (
+    <div
       className={cn(
-        'shrink-0',
-        // On a selected row the ink is inherited: the row is already blue, and
-        // green or grey on that blue neither reads nor clears contrast.
-        on ? '' : pr.state === 'checks' ? 'text-term-good' : 'text-term-ink-muted',
+        'relative mx-50 flex min-w-0 flex-col gap-25 rounded-row py-50 pe-75 ps-100',
+        on && 'bg-term-row-selected',
       )}
     >
-      {glyph} {pr.num}
-    </span>
+      {on && (
+        <span className="absolute inset-y-50 start-0 w-[2px] rounded-[2px] bg-term-selection-bar" />
+      )}
+      {/* Scan line: state, name, clock. */}
+      <span className="flex min-w-0 items-center gap-[0.5em] leading-[1.3]">
+        <StatusDot state={state} className="size-[0.96em]" />
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate font-medium',
+            on ? 'text-term-ink-bright' : 'text-term-ink',
+          )}
+        >
+          {w.host && (
+            <HardDrives size="0.85em" weight="regular" aria-hidden="true" className="me-25 inline" />
+          )}
+          {w.name}
+        </span>
+        <span className={cn('shrink-0 text-[0.84em]', clockTone[state])}>{w.elapsed ?? '—'}</span>
+      </span>
+      {/* Context line. It wraps rather than clips, and the second line is cut
+          off, so fields leave from the right in a stated order: ports, then
+          the PR, then the diff, then the branch. Nothing is ever half shown. */}
+      <span className="flex h-[1.3em] flex-wrap items-center gap-x-[0.45em] overflow-hidden ps-[1.2em] text-[0.84em] leading-[1.3]">
+        <span className={cn('shrink-0', on ? 'text-term-ink-bright' : 'text-term-ink')}>
+          {w.agent ?? 'no agent'}
+        </span>
+        {w.branch && (
+          <span className="flex shrink-0 items-center gap-[0.45em]">
+            {sep}
+            <span className={cn('flex items-center gap-[0.25em]', meta)}>
+              <Glyph name="branch" className="size-[0.95em]" />
+              {w.branch}
+            </span>
+          </span>
+        )}
+        {w.panes ? (
+          <span className="flex shrink-0 items-center gap-[0.45em]">
+            {sep}
+            <span className={cn('flex items-center gap-[0.25em]', meta)}>
+              <Glyph name="panes" className="size-[0.95em]" />
+              {w.panes}
+            </span>
+          </span>
+        ) : null}
+        {w.diff && (
+          <span className="flex shrink-0 items-center gap-[0.45em]">
+            {sep}
+            <span className={good}>{w.diff}</span>
+          </span>
+        )}
+        {w.pr && (
+          <span className="flex shrink-0 items-center gap-[0.45em]">
+            {sep}
+            <span className={w.pr.state === 'checks' ? good : meta}>
+              {w.pr.state === 'checks' ? '✓' : w.pr.state === 'draft' ? '◌' : '●'} {w.pr.num}
+            </span>
+          </span>
+        )}
+        {w.ports?.map((p) => (
+          <span key={p} className="flex shrink-0 items-center gap-[0.45em]">
+            {sep}
+            <span className={good}>{p}</span>
+          </span>
+        ))}
+      </span>
+    </div>
   );
+}
+
+/** Counts rows from each group header to the next, so fixtures never drift. */
+function groupCounts(list: readonly Workspace[]) {
+  const counts = new Map<number, number>();
+  let head = -1;
+  list.forEach((w, i) => {
+    if (w.group) head = i;
+    if (head >= 0) counts.set(head, (counts.get(head) ?? 0) + 1);
+  });
+  return counts;
 }
 
 /* ── the shell ───────────────────────────────────────────────────────────── */
@@ -246,6 +368,7 @@ export function AppShell({ state, className }: { state: ShellState; className?: 
   const compact = state.density === 'compact';
   const showRail = !compact && state.rail?.length;
   const showAside = !compact && state.aside;
+  const counts = groupCounts(state.list?.workspaces ?? []);
 
   return (
     <div className={className}>
@@ -297,7 +420,7 @@ export function AppShell({ state, className }: { state: ShellState; className?: 
         <div
           className={cn(
             'grid min-h-0 flex-1',
-            '[--rail-w:1.8rem] [--list-w:6.5rem] prose:[--list-w:8.5rem] split:[--list-w:10rem] [--aside-w:9.5rem]',
+            '[--rail-w:1.8rem] [--list-w:7.5rem] prose:[--list-w:9.5rem] split:[--list-w:11.5rem] [--aside-w:9.5rem]',
             showRail
               ? 'grid-cols-[var(--list-w)_minmax(0,1fr)] prose:grid-cols-[var(--rail-w)_var(--list-w)_minmax(0,1fr)]'
               : 'grid-cols-[var(--list-w)_minmax(0,1fr)]',
@@ -320,7 +443,7 @@ export function AppShell({ state, className }: { state: ShellState; className?: 
                   >
                     <Icon size={10} weight="regular" aria-hidden="true" />
                     {r.badge ? (
-                      <span className="absolute -end-25 -top-25 grid size-[0.6rem] place-items-center rounded-pill bg-term-selected text-[0.4rem] text-term-on-signal">
+                      <span className="absolute -end-25 -top-25 grid size-[0.6rem] place-items-center rounded-pill bg-ring text-[0.4rem] text-term-on-signal">
                         {r.badge}
                       </span>
                     ) : null}
@@ -340,54 +463,8 @@ export function AppShell({ state, className }: { state: ShellState; className?: 
             )}
             {state.list?.workspaces.map((w, i) => (
               <div key={w.name + i} className="min-w-0">
-                {w.group && (
-                  <p className="truncate px-100 pb-25 pt-50 uppercase tracking-[0.12em] text-term-ink-muted">
-                    {w.group}
-                  </p>
-                )}
-                <div
-                  className={cn(
-                    'mx-50 flex min-w-0 flex-col rounded-[0.25rem] px-75 py-50',
-                    w.active
-                      ? 'bg-term-selected text-term-on-signal'
-                      : w.waiting
-                        ? 'text-term-signal'
-                        : 'text-term-ink-soft',
-                  )}
-                >
-                  <span className="flex min-w-0 items-center gap-50">
-                    {w.host && <HardDrives size={8} weight="regular" aria-hidden="true" />}
-                    <span className="truncate">{w.name}</span>
-                    {w.waiting && !w.active && (
-                      <span className="ms-auto size-[0.3rem] shrink-0 rounded-pill bg-ring" />
-                    )}
-                  </span>
-                  {w.branch && (
-                    <span
-                      className={cn(
-                        'flex min-w-0 items-center gap-25',
-                        w.active ? 'text-term-selected-ink' : 'text-term-ink-muted',
-                      )}
-                    >
-                      <GitBranch size={7} weight="regular" aria-hidden="true" />
-                      <span className="truncate">{w.branch}</span>
-                      {w.pr && <PrChip pr={w.pr} on={w.active} />}
-                    </span>
-                  )}
-                  <span
-                    className={cn(
-                      'flex min-w-0 items-center gap-50 truncate',
-                      w.active ? 'text-term-selected-ink' : 'text-term-ink-muted',
-                    )}
-                  >
-                    <span className="truncate">{w.path}</span>
-                    {w.ports?.map((p) => (
-                      <span key={p} className={cn('shrink-0', !w.active && 'text-term-good')}>
-                        {p}
-                      </span>
-                    ))}
-                  </span>
-                </div>
+                {w.group && <MockGroupHeader label={w.group} count={counts.get(i) ?? 0} />}
+                <MockRow w={w} />
               </div>
             ))}
           </div>
