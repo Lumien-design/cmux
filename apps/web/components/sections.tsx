@@ -45,7 +45,7 @@ import {
   tagline,
   type Point,
 } from '@/content/site';
-import { heroShell, panelShells } from '@/content/shell';
+import { panelShells } from '@/content/shell';
 import { testimonialSection } from '@/content/testimonials';
 
 /* ── primitives ─────────────────────────────────────────────────────────── */
@@ -104,7 +104,7 @@ function Button({
 
 export function Hero({ stars }: { stars: number }) {
   return (
-    <section id="top" className="px-400 pb-800 split:px-700">
+    <section id="top" className="px-400 split:px-700">
       <div className="mx-auto w-full max-w-[var(--container-page)]">
         {/* The first screen, and only the words.
 
@@ -151,10 +151,6 @@ export function Hero({ stars }: { stars: number }) {
             </p>
           </div>
         </div>
-
-        {/* Below the fold now, so it is something you scroll to rather than
-            something competing with the headline for the first screen. */}
-        <AppShell state={heroShell} className="mt-600 w-full" />
       </div>
     </section>
   );
