@@ -25,8 +25,8 @@ export const proofFallback = {
 } as const;
 
 export const nav = [
-  { label: 'Attention', href: '#attention' },
-  { label: 'Organize', href: '#organize' },
+  { label: 'Sidebar', href: '#sidebar' },
+  { label: 'Panes', href: '#browser' },
   { label: 'Program', href: '#program' },
   { label: 'Open source', href: '#open-source' },
 ] as const;
@@ -36,8 +36,7 @@ export const navCards = [
   {
     label: 'What it does',
     links: [
-      { label: 'Notification rings', href: '#attention' },
-      { label: 'Tabs and workspaces', href: '#organize' },
+      { label: 'The sidebar', href: '#sidebar' },
       { label: 'Panes and browser', href: '#browser' },
       { label: 'Remote workspaces', href: '#remote' },
     ],
@@ -111,31 +110,6 @@ export type Capability = {
 
 export const capabilities: readonly Capability[] = [
   {
-    id: 'attention',
-    eyebrow: 'Attention',
-    heading: 'The pane that needs you lights up.',
-    body: 'When an agent wants input, its pane takes a blue ring and its tab lights up. You stop polling and start responding. Everything pending collects in one panel, and a single keystroke jumps you to the most recent unread.',
-    points: [
-      { text: 'Blue ring on the pane, matching light on the tab', icon: 'CircleDot' },
-      { text: 'Notification panel collects everything pending', icon: 'Bell' },
-      { text: 'Jump to latest unread on Command Shift U', icon: 'Command' },
-    ],
-    shot: 'notification-ring',
-  },
-  {
-    id: 'organize',
-    eyebrow: 'Organization',
-    heading: 'Tabs that carry their own context.',
-    body: 'A vertical sidebar holds every workspace, and each row shows the git branch, the pull request status, the working directory and any listening ports. You can read the state of six projects without entering one.',
-    points: [
-      { text: 'Git branch and pull request status per workspace', icon: 'GitBranch' },
-      { text: 'Working directory and listening ports, always visible', icon: 'FolderOpen' },
-      { text: 'Vertical and horizontal tabs, whichever fits the screen', icon: 'PanelsTopLeft' },
-    ],
-    shot: 'tabs-vertical',
-    reverse: true,
-  },
-  {
     id: 'browser',
     eyebrow: 'Panes',
     heading: 'A browser that your agent can drive.',
@@ -163,19 +137,62 @@ export const capabilities: readonly Capability[] = [
 ] as const;
 
 /**
- * The carousel that replaces five stacked feature sections.
+ * The carousel, down to the two states nothing else on the page shows.
  *
- * Order is the order you meet the app in: something needs you, you find it,
- * you split a browser beside it, you do the same on another machine, then you
- * automate the whole thing.
+ * Attention and organization used to open it; the live sidebar now makes both
+ * arguments, interactively, so a static picture of each was a third and
+ * fourth telling. Programmability and the libghostty facts are words, not
+ * interface, so they moved to a text section instead of a window.
  */
 export const panels = {
-  heading: 'One window, five things it does.',
-  body: 'The same window in five states. Scroll sideways, or use the arrows.',
+  heading: 'Beyond the terminal.',
+  body: 'A browser your agent can drive, and workspaces on another machine. Scroll sideways, or use the arrows.',
   /* Names the scroller for a screen reader. No full stop: the component
      appends the keyboard hint to it. */
-  label: 'Five states of the cmux window',
-  order: ['attention', 'organize', 'browser', 'remote', 'program'],
+  label: 'Two more states of the cmux window',
+  order: ['browser', 'remote'],
+} as const;
+
+/**
+ * The new sidebar, shown live. The notes are the reasoning from the design
+ * file, rewritten for a reader rather than a reviewer. Every behaviour named
+ * here is one the demo actually does.
+ */
+export const sidebar = {
+  eyebrow: 'The new sidebar',
+  heading: 'Every agent, ranked by who is waiting on you.',
+  body: 'Nine workspaces, sorted into what needs you, what is running and what has finished, each with its own clock. This one is live. Pick a row, filter, sort, fold it away, close one.',
+  notes: [
+    {
+      title: 'Ranked, not just flagged.',
+      text: 'Blocked agents sit at the top, longest wait first, with the clock in blue. Three identical labels would tell you nothing about which one to answer.',
+    },
+    {
+      title: 'Selected and blocked, both readable.',
+      text: 'A neutral bar says where you are. The blue dot and the blue clock say who is waiting. Colour carries state and the surface carries selection, so neither hides the other.',
+    },
+    {
+      title: 'Collapsed keeps reporting.',
+      text: 'Command B folds the list into a rail of dots in the same order, with the count of blocked agents at the foot. You give up the branch and the diff, not your awareness.',
+    },
+    {
+      title: 'Close from the clock.',
+      text: 'Point at a clock and a close button takes its place, so nothing on the line shifts. The row below moves up, the way closing a tab does, and Undo stays in the footer for a moment.',
+    },
+    {
+      title: 'The bell has a way out.',
+      text: 'The bell lists everything waiting on you, longest first. Return switches to one. Escape closes the list without moving you.',
+    },
+  ],
+  keys: [
+    { keys: ['↑', '↓'], label: 'Move' },
+    { keys: ['⌘', 'B'], label: 'Collapse' },
+    { keys: ['⌘', 'K'], label: 'Filter' },
+    { keys: ['⌫'], label: 'Close' },
+    { keys: ['⌥', '⌘', '1–3'], label: 'Sort' },
+    { keys: ['⌃', '⌘', '1–3'], label: 'Density' },
+    { keys: ['⌥', '⌘', '↑↓'], label: 'Reorder in triage' },
+  ],
 } as const;
 
 export const programmable = {
@@ -237,16 +254,6 @@ export const shortcuts = {
         { keys: ['cmd', 'alt', 'b'], label: 'Toggle right sidebar' },
       ],
     },
-  ],
-} as const;
-
-/** The palette mock. The first row is the command defined in the cmux.json above. */
-export const palette = {
-  query: 'rev',
-  rows: [
-    { title: 'Review the diff', meta: 'cmux.json', keys: ['enter'], custom: true },
-    { title: 'Reveal working directory in Finder', meta: 'Built in' },
-    { title: 'Revert pane to last checkpoint', meta: 'Built in' },
   ],
 } as const;
 

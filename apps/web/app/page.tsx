@@ -13,8 +13,10 @@ import {
   Platforms,
   Problem,
   Shortcuts,
+  SidebarShowcase,
   Testimonials,
   Tagline,
+  UnderTheHood,
 } from '@/components/sections';
 
 export default async function Page() {
@@ -71,7 +73,9 @@ export default async function Page() {
             <ToolStrip />
             <Problem />
             <Tagline />
+            <SidebarShowcase />
             <Panels />
+            <UnderTheHood />
             <Testimonials />
             <Shortcuts />
             <Platforms />

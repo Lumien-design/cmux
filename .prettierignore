@@ -1,0 +1,15 @@
+# Build output and dependencies
+node_modules
+.next
+out
+dist
+coverage
+
+# Lockfiles are generated
+package-lock.json
+
+# Vendored design exports: generated bundles, not source
+redesign
+
+# Binary-adjacent proof and recordings
+docs/design/**/shots

@@ -12,105 +12,122 @@
    Components reference Tier 2 only. If a component names a primitive, that is
    a bug — it has borrowed a value instead of a meaning.
 
-   Notation is hex throughout. oklch is the better default for a new system,
-   but the mandated dark background palette is specified in hex and is not
-   negotiable, and a consistent hex system beats hex with oklch scattered
-   through it.
+   Notation is hex throughout, because the brand palette is specified in hex
+   and a consistent hex system beats hex with oklch scattered through it.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ───────────────────────────────────────────────────────────────────────────
    TIER 1 — PRIMITIVES
-   The neutral ramp inverts by name between themes, so every semantic token
-   below is written exactly once.
    ─────────────────────────────────────────────────────────────────────────── */
 
 :root {
   color-scheme: light;
 
-  /* Warm paper ramp. 000 is the lightest sheet, 950 the deepest ink.
-     --n-950 is #131209, one of the six sanctioned dark backgrounds and the
-     only warm one — which is precisely why this direction can use it. */
-  --n-000: #f7f4ee;
-  --n-050: #ede9e0;
-  --n-100: #e3ded3;
-  --n-200: #d7d1c4;
-  --n-300: #cfc8ba;
-  --n-400: #7d766b;
-  --n-500: #8e877c;
-  --n-600: #635d54;
-  --n-700: #4b463f;
-  --n-800: #35322e;
-  --n-900: #1f1d1b;
-  --n-950: #131209;
+  /* ─── Brand ──────────────────────────────────────────────────────────────
+     The five brand colours, exactly as the brand sheet specifies them. Every
+     other neutral below is either one of these or a step between two of them,
+     so the page never wanders off the palette.
 
-  /* The shell sits outside the inverting ramp on purpose.
-     Everything else flips between themes, but the frame is "the darkest thing
-     on screen" in both — inverting it would put a white border around a dark
-     page. Its text pairs with it and therefore stays light in both themes too. */
-  --shell: #131209;
-  --shell-ink: #ede9e0;
+       Signal Blue   #0072E1  attention only
+       White         #FFFBF2  light surface
+       Deep Blue     #0D1114  deepest shadows
+       Bone          #D9D5CC  paper
+       Ink Grey      #313131  primary surface */
+  --brand-signal: #0072e1;
+  --brand-white: #fffbf2;
+  --brand-deep: #0d1114;
+  --brand-bone: #d9d5cc;
+  --brand-ink: #313131;
 
-  /* The stage: the dark card the app mock sits on inside the carousel.
-     Outside the inverting ramp for the same reason the shell is, but a
-     distinctly lighter dark than either the shell or the terminal, so the
-     stack reads page, then card, then window. The window stays the darkest
-     object on the page in both themes, which is the whole argument of this
-     direction. */
-  --stage: #35322e;
-  --stage-ink: #ede9e0;
-  --stage-ink-soft: #c2bdb2;
-  --stage-ink-muted: #a6a094;
-  --stage-rule: #4a463f;
+  /* Neutral ramp. 000 is the lightest sheet, 950 the deepest ink. It inverts
+     by name between themes, so every semantic token below is written once.
 
-  /* Panels are plain white on paper. Not part of the inverting ramp: white is
-     a deliberate choice for the light theme, and its dark counterpart has to
-     be a dark panel rather than the inversion of white, which would be a
-     blazing sheet of it. */
-  --panel: #ffffff;
+     Light theme: the page is White and cards are Bone. Text steps are pulled
+     from Ink Grey toward Bone and each one is checked against Bone, the darker
+     of the two grounds, so a line of text can move from page to card without
+     losing contrast.
+       900 ink        12.6:1 on White   8.9:1 on Bone
+       700 ink-soft                     6.2:1 on Bone
+       600 ink-muted   6.9:1 on White   4.8:1 on Bone
+       400 control                      3.3:1 on Bone (non-text, needs 3:1) */
+  --n-000: #fffbf2;
+  --n-050: #fffbf2;
+  --n-100: #ece8df;
+  --n-200: #e3dfd6;
+  --n-300: #bab5aa;
+  --n-400: #76726a;
+  --n-500: #8a867e;
+  --n-600: #5b5852;
+  --n-700: #4a4843;
+  --n-800: #3b3a38;
+  --n-900: #313131;
+  --n-950: #0d1114;
 
-  /* Accent. Blue because the product's own attention affordance is a blue
-     ring — on this site it keeps that single meaning and takes no other job.
-     500 is the ring itself; 700 carries text weight on paper. */
-  --azure-200: #cfe2ff;
-  --azure-300: #8fb8ff;
-  --azure-500: #0a84ff;
-  --azure-600: #0a74e0;
-  --azure-700: #0a5bb5;
-  --azure-900: #0b325e;
+  /* The shell: the dark frame round the page. Deep Blue, the brand's deepest
+     shadow, in both themes. It sits outside the inverting ramp on purpose —
+     inverting it would put a white border round a dark page. */
+  --shell: #0d1114;
+  --shell-ink: #fffbf2;
 
+  /* The stage: the dark card the app mock sits on inside the carousel. Ink
+     Grey, the brand's primary surface, in both themes. Lighter than the shell
+     and lighter than the terminal, so the stack reads page, card, window. */
+  --stage: #313131;
+  --stage-ink: #fffbf2;
+  --stage-ink-soft: #d9d5cc;
+  --stage-ink-muted: #a8a49c; /* 5.2:1 on Ink Grey */
+  --stage-rule: #464646;
 
+  /* Cards are Bone on the White page. */
+  --panel: #d9d5cc;
+
+  /* Accent. Signal Blue is attention only. On this site it keeps that one
+     meaning: the ring, the thing waiting for you, the focus you are holding.
+
+     The brand value clears 3:1 as a mark on both White and Bone, but as text
+     it only clears 4.5:1 on White, so text weight on paper steps one notch
+     darker. Same hue, less lightness — contrast is fixed by moving
+     lightness, not hue. */
+  --azure-200: #d6e5f8;
+  --azure-500: #0072e1; /* Signal Blue */
+  --azure-600: #0072e1;
+  --azure-700: #0059b3; /* 4.7:1 on Bone, 6.6:1 on White */
 
   /* ─── Terminal chrome ─────────────────────────────────────────────────────
-     The app mock's own palette. Defined once, in :root only, and deliberately
-     NOT redefined for the dark theme: the product window is dark on paper and
-     dark on dark, so inverting it would turn the terminal white.
+     The app mock's own palette, lifted from the sidebar file in Figma
+     (cmux Sidebar, variables on "Sidebar / 296"). Defined once, in :root
+     only, and deliberately NOT redefined for the dark theme: the product
+     window is dark on paper and dark on dark.
 
-     Named "term" rather than "shell" because --shell already means the page's
-     dark frame in this file, which is confusingly not a Unix shell.
+     The terminal pane itself is Deep Blue, so the window stays the darkest
+     object on the page in both themes.
 
-     The text ramp bottoms out at --t-600, which measures 4.74:1 on --t-050.
-     There is no lighter text value on purpose: nothing inside the window can
-     then fall under the floor, even though the mock is role="img" and the
-     rule arguably would not bind.
+     Measured floors, so nothing inside the window falls under 4.5:1:
+       ink-dim    #808183  4.6:1 on the rail
+       ink-muted  #8A8B8D  4.7:1 on hover, 5.2:1 on the rail
+       ink-lift   #9A9B9D  4.9:1 on a selected row, where muted drops to 4.0
+     The dim step is never set on a hover or selected surface for that reason.
 
-     Two hues live inside the window and only two. Blue means a pane needs you,
-     which is the product's own meaning and the one this whole page reserves it
-     for. Green means git or process health: checks passed, port listening.
-     Anything else that wants a colour gets a glyph instead. */
-  --t-000: #0e0e0e;
-  --t-050: #141414;
-  --t-100: #1a1a1a;
-  --t-200: #222222;
-  --t-300: #2a2a2a;
-  --t-400: #3a3a3a;
-  --t-600: #909090;
-  --t-700: #a6a6a6;
-  --t-800: #c4c4c4;
+     One meaning per hue. Blue means a pane is blocked on you. Green means
+     process or git health. Red means it failed. A working agent is neutral:
+     information, not a summons. */
+  --t-000: #0d1114;
+  --t-050: #0d1114;
+  --t-rail: #17181a;
+  --t-100: #202226;
+  --t-200: #2b2e33;
+  --t-quiet: #232528;
+  --t-300: #2e3033;
+  --t-400: #3d4045;
+  --t-dim: #808183;
+  --t-600: #8a8b8d;
+  --t-700: #9a9b9d;
+  --t-800: #d6d7d9;
   --t-900: #f2f2f2;
-  --t-selected: #0a5bb5;
-  --t-selected-ink: #d8e6fa;
+  --t-bar: #e8e8e8;
   --t-signal: #5aa9ff;
   --t-good: #4ec9a0;
+  --t-bad: #f4796f;
   --t-on-signal: #ffffff;
 
   /* The only three sanctioned curves. Nothing else ships. */
@@ -122,39 +139,33 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  /* Inverted, and every background value here is from the sanctioned set:
-     #000000 #181818 #1F1F1F #272727 #313131 #131209 */
-  --n-000: #131209;
-  --n-050: #181818;
-  --n-100: #1f1f1f;
-  --n-200: #272727;
+  /* Inverted. The grounds are steps from Deep Blue toward Ink Grey, so the
+     dark page carries the same blue black as the frame round it instead of a
+     neutral that fights it. Text is White and Bone.
+       900 ink        16.7:1 on the sheet
+       600 ink-muted   6.0:1 on a card
+       400 control     3.5:1 on a card */
+  --n-000: #0d1114;
+  --n-050: #181b1e;
+  --n-100: #1f2224;
+  --n-200: #282a2b;
   --n-300: #313131;
-  --n-400: #767676;
-  --n-500: #6b6b6b;
-  --n-600: #8a8a8a;
-  --n-700: #9b9b9b;
-  --n-800: #c6c6c6;
-  --n-900: #e8e8e8;
+  --n-400: #77777a;
+  --n-500: #6b6b6d;
+  --n-600: #a3a19b;
+  --n-700: #c4c0b7;
+  --n-800: #d9d5cc;
+  --n-900: #fffbf2;
   --n-950: #ffffff;
 
-  /* Darkest thing on screen, in this theme too. */
-  --shell: #000000;
-  --shell-ink: #e8e8e8;
+  /* Cards sit one step off the sheet. */
+  --panel: #222527;
 
-  /* Neutral rather than warm here: the dark theme has no paper to be warm
-     against. Still lighter than the terminal it holds. */
-  --stage: #2b2b2b;
-  --stage-ink: #e8e8e8;
-  --stage-ink-soft: #bdbdbd;
-  --stage-ink-muted: #9a9a9a;
-  --stage-rule: #3d3d3d;
-
-  --panel: #1f1f1f;
-
-
-  --azure-600: #0a84ff;
-  --azure-700: #8fb8ff;
-  --azure-200: #0b325e;
+  /* On dark grounds Signal Blue still carries marks (3.7:1 on the sheet), and
+     text takes the lighter blue from the sidebar file, which clears 6:1. */
+  --azure-200: #0b2a4d;
+  --azure-600: #0072e1;
+  --azure-700: #5aa9ff;
 }
 
 /* ───────────────────────────────────────────────────────────────────────────
@@ -162,8 +173,7 @@
    ─────────────────────────────────────────────────────────────────────────── */
 
 @theme inline {
-  /* Surfaces. "shell" is the dark frame; "sheet" is the paper held inside it.
-     That inversion is the direction's entire structural argument.
+  /* Surfaces. "shell" is the dark frame; "sheet" is the page held inside it.
 
      Names are chosen so the utilities read as English at the call site:
      bg-sheet, bg-shell, text-ink, text-ink-muted, border-rule. A token whose
@@ -192,41 +202,45 @@
   --color-rule: var(--n-300);
   --color-rule-strong: var(--n-400);
 
-  /* Accent, split by the ground it lands on — because the same blue cannot
-     clear every threshold on both paper and dark.
+  /* Accent, split by the ground it lands on.
 
-       ring       the notification ring itself, #0A84FF in both themes. It only
-                  ever appears inside the terminal window, which stays dark in
-                  both themes, where it measures 4.5:1 and up.
-       signal-ui  accent as a non-text UI mark on the page ground. Needs 3:1,
-                  so on paper it steps one notch darker. Same hue, less
-                  lightness — contrast is fixed by moving lightness, not hue.
-       signal-text  accent carrying text weight. Needs 4.5:1. */
+       ring         the notification ring itself: Signal Blue in both themes.
+                    It only appears inside the terminal window, on Deep Blue,
+                    where it measures 4.1:1.
+       signal-ui    accent as a non-text UI mark on the page ground. 3:1.
+       signal-text  accent carrying text weight. 4.5:1. */
   --color-ring: var(--azure-500);
   --color-signal-ui: var(--azure-600);
   --color-signal-text: var(--azure-700);
   --color-signal-quiet: var(--azure-200);
   --color-focus: var(--azure-700);
 
-
-  /* Terminal chrome. Same value in both themes, by design. */
+  /* Terminal chrome. Same value in both themes, by design. The sidebar
+     names come straight from the Figma variables, so a token in the file and
+     a utility in the code are the same word. */
   --color-term: var(--t-050);
-  --color-term-rail: var(--t-000);
+  --color-term-rail: var(--t-rail);
   --color-term-raised: var(--t-100);
   --color-term-sunken: var(--t-200);
+  --color-term-hover: var(--t-100);
+  --color-term-row-selected: var(--t-200);
+  --color-term-selection-bar: var(--t-bar);
   --color-term-rule: var(--t-300);
+  --color-term-rule-quiet: var(--t-quiet);
   --color-term-rule-strong: var(--t-400);
   --color-term-ink: var(--t-800);
   --color-term-ink-bright: var(--t-900);
   --color-term-ink-soft: var(--t-700);
+  --color-term-ink-muted-lift: var(--t-700);
   --color-term-ink-muted: var(--t-600);
-  --color-term-selected: var(--t-selected);
-  --color-term-selected-ink: var(--t-selected-ink);
+  --color-term-ink-dim: var(--t-dim);
   --color-term-signal: var(--t-signal);
   --color-term-good: var(--t-good);
+  --color-term-bad: var(--t-bad);
   --color-term-on-signal: var(--t-on-signal);
 
-  /* Type */
+  /* Type. Google Sans Flex for everything set in prose; Google Sans Code
+     inside the product window, where the sidebar file sets its own scale. */
   --font-sans: 'Google Sans Flex', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: 'Google Sans Code', ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -239,8 +253,9 @@
   --ease-in-out: var(--curve-in-out);
   --ease-drawer: var(--curve-drawer);
 
-
-  /* Radius, named by role rather than size */
+  /* Radius, named by role rather than size. Row and control come from the
+     sidebar file: 6px rows nest inside 8px controls and pips. */
+  --radius-row: 0.375rem;
   --radius-control: var(--radius-lg);
   --radius-card: var(--radius-2xl);
   --radius-sheet: var(--radius-3xl);
@@ -303,14 +318,15 @@
   --animate-ring: ring 2600ms var(--curve-out) infinite;
 }
 
+/* Signal Blue, #0072E1, as channels so the glow can fade it. */
 @keyframes ring {
   0%,
   100% {
     opacity: 0.4;
-    box-shadow: 0 0 0 0 rgb(10 132 255 / 0);
+    box-shadow: 0 0 0 0 rgb(0 114 225 / 0);
   }
   50% {
     opacity: 1;
-    box-shadow: 0 0 18px 1px rgb(10 132 255 / 0.28);
+    box-shadow: 0 0 18px 1px rgb(0 114 225 / 0.32);
   }
 }

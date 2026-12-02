@@ -1,21 +1,15 @@
 import { ArrowUpRight } from '@phosphor-icons/react/dist/ssr';
 import {
   AppWindow,
-  Bell,
   BellRing,
-  CircleDot,
   Columns2,
-  Command,
   Cookie,
   Cpu,
   FileCog,
   FileJson,
-  FolderOpen,
-  GitBranch,
   Globe,
   History,
   Network,
-  PanelsTopLeft,
   Plug,
   Scale,
   Users,
@@ -23,6 +17,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { AppShell } from '@/components/app-shell';
+import { SidebarWindow } from '@/components/sidebar';
 import { PanelCarousel } from '@/components/panel-carousel';
 import { Reveal, CopyCommand } from '@/components/interactive';
 import { Kbd } from '@/components/kbd';
@@ -45,11 +40,12 @@ import {
   problem,
   programmable,
   shortcuts,
+  sidebar,
   site,
   tagline,
   type Point,
 } from '@/content/site';
-import { heroShell, panelShells } from '@/content/shell';
+import { panelShells } from '@/content/shell';
 import { testimonialSection } from '@/content/testimonials';
 
 /* ── primitives ─────────────────────────────────────────────────────────── */
@@ -108,7 +104,7 @@ function Button({
 
 export function Hero({ stars }: { stars: number }) {
   return (
-    <section id="top" className="px-400 pb-800 split:px-700">
+    <section id="top" className="px-400 split:px-700">
       <div className="mx-auto w-full max-w-[var(--container-page)]">
         {/* The first screen, and only the words.
 
@@ -155,10 +151,6 @@ export function Hero({ stars }: { stars: number }) {
             </p>
           </div>
         </div>
-
-        {/* Below the fold now, so it is something you scroll to rather than
-            something competing with the headline for the first screen. */}
-        <AppShell state={heroShell} className="mt-600 w-full" />
       </div>
     </section>
   );
@@ -207,26 +199,20 @@ export function Tagline() {
 
 /**
  * The one place a point's icon name becomes a component. Named imports rather
- * than lucide's dynamic loader, so the bundle carries these nineteen marks and
+ * than lucide's dynamic loader, so the bundle carries only these marks and
  * not the whole set, and a typo fails the build instead of the page.
  */
 const pointIcons: Record<string, LucideIcon> = {
   AppWindow,
-  Bell,
   BellRing,
-  CircleDot,
   Columns2,
-  Command,
   Cookie,
   Cpu,
   FileCog,
   FileJson,
-  FolderOpen,
-  GitBranch,
   Globe,
   History,
   Network,
-  PanelsTopLeft,
   Plug,
   Scale,
   Users,
@@ -298,46 +284,16 @@ function Panel({
 }
 
 /**
- * Five feature sections, collapsed into one band.
- *
- * They used to be five full height stacked sections, three of which rendered
- * an empty placeholder and one of which repeated the hero's window verbatim.
- * Sideways, they cost one screen instead of five, every one of them shows real
- * interface, and the features that were previously only named in a bullet have
- * somewhere to actually appear.
+ * The carousel, now two panels: the browser and the remote host, the two
+ * states of the window that nothing else on the page shows. Attention and
+ * organization are argued by the live sidebar above it.
  */
 export function Panels() {
-  const items = [
-    ...capabilities.map((c) => ({
-      id: c.id,
-      heading: c.heading,
-      content: <Panel id={c.id} eyebrow={c.eyebrow} heading={c.heading} points={c.points} />,
-    })),
-    {
-      id: 'program',
-      heading: programmable.heading,
-      content: (
-        <Panel
-          id="program"
-          eyebrow={programmable.eyebrow}
-          heading={programmable.heading}
-          points={programmable.points}
-        />
-      ),
-    },
-    {
-      id: 'foundation',
-      heading: foundation.heading,
-      content: (
-        <Panel
-          id="foundation"
-          eyebrow={foundation.eyebrow}
-          heading={foundation.heading}
-          points={foundation.facts.map((f) => ({ text: f.v, icon: f.icon }))}
-        />
-      ),
-    },
-  ];
+  const items = capabilities.map((c) => ({
+    id: c.id,
+    heading: c.heading,
+    content: <Panel id={c.id} eyebrow={c.eyebrow} heading={c.heading} points={c.points} />,
+  }));
 
   return (
     <Section labelledBy="panels-h">
@@ -351,6 +307,151 @@ export function Panels() {
       </Reveal>
 
       <PanelCarousel items={items} label={panels.label} />
+    </Section>
+  );
+}
+
+/**
+ * Programmability and the libghostty foundation, as words.
+ *
+ * Both used to be carousel windows, but what they say is a command line and a
+ * set of facts, not interface. Set as text on two Bone cards they read faster
+ * and cost the page two fewer terminals. The ids stay, so #program and
+ * #foundation still land somewhere.
+ */
+export function UnderTheHood() {
+  return (
+    <Section labelledBy="program-h">
+      <div className="grid gap-400 split:grid-cols-2">
+        <Reveal className="h-full">
+          <div id="program" className="flex h-full flex-col rounded-card bg-panel p-300 prose:p-500">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
+              {programmable.eyebrow}
+            </p>
+            <h2 id="program-h" className="mt-100 text-2xl font-semibold leading-tight tracking-tight">
+              {programmable.heading}
+            </h2>
+            <p className="mt-200 text-base leading-relaxed text-ink-soft">{programmable.body}</p>
+
+            <ul className="mt-300 flex flex-col border-t border-rule">
+              {programmable.cli.map((c) => (
+                <li
+                  key={c.cmd}
+                  className="flex flex-wrap items-baseline justify-between gap-x-200 gap-y-25 border-b border-rule py-100"
+                >
+                  <code className="min-w-0 break-all font-mono text-sm text-ink">{c.cmd}</code>
+                  <span className="shrink-0 text-sm text-ink-muted">{c.note}</span>
+                </li>
+              ))}
+            </ul>
+
+            <p className="mt-300 font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
+              cmux.json
+            </p>
+            <pre className="mt-75 overflow-x-auto rounded-control bg-sheet-raised p-200 font-mono text-xs leading-relaxed text-ink">
+              {programmable.config}
+            </pre>
+          </div>
+        </Reveal>
+
+        <Reveal delay={100} className="h-full">
+          <div id="foundation" className="flex h-full flex-col rounded-card bg-panel p-300 prose:p-500">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
+              {foundation.eyebrow}
+            </p>
+            <h2 className="mt-100 text-2xl font-semibold leading-tight tracking-tight">
+              {foundation.heading}
+            </h2>
+            <p className="mt-200 text-base leading-relaxed text-ink-soft">{foundation.body}</p>
+
+            <dl className="mt-auto grid gap-x-300 pt-300 prose:grid-cols-2">
+              {foundation.facts.map((f) => {
+                const Icon = pointIcons[f.icon];
+                return (
+                  <div key={f.k} className="flex items-start gap-100 border-t border-rule py-200">
+                    {Icon ? (
+                      <Icon
+                        aria-hidden="true"
+                        strokeWidth={1.75}
+                        className="mt-25 size-[1.05em] shrink-0 text-ink-muted"
+                      />
+                    ) : null}
+                    <div className="min-w-0">
+                      <dt className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
+                        {f.k}
+                      </dt>
+                      <dd className="mt-25 text-base text-ink">{f.v}</dd>
+                    </div>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+        </Reveal>
+      </div>
+    </Section>
+  );
+}
+
+/**
+ * The new sidebar, live.
+ *
+ * The window sits on the same dark stage as the carousel panels, so the two
+ * read as one product shown twice: once as states, once as something you can
+ * drive. The notes beside it are the design reasoning, and every one of them
+ * is something the window will do if you try it.
+ */
+export function SidebarShowcase() {
+  return (
+    <Section id="sidebar" labelledBy="sidebar-h">
+      <Reveal>
+        <div className="mx-auto max-w-[var(--container-measure)] text-center">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
+            {sidebar.eyebrow}
+          </p>
+          <h2
+            id="sidebar-h"
+            className="mt-100 text-3xl font-semibold leading-tight tracking-tight"
+          >
+            {sidebar.heading}
+          </h2>
+          <p className="mt-200 text-base text-ink-muted">{sidebar.body}</p>
+        </div>
+      </Reveal>
+
+      <Reveal delay={100}>
+        <div className="mt-600 grid gap-400 rounded-card border border-stage-rule bg-stage p-75 prose:p-400 split:grid-cols-[minmax(0,1fr)_19rem] split:gap-500 split:p-500">
+          <SidebarWindow />
+
+          <div className="flex flex-col gap-300 px-100 pb-100 text-stage-ink prose:p-0">
+            <ul className="flex flex-col gap-300">
+              {sidebar.notes.map((n) => (
+                <li key={n.title} className="border-t border-stage-rule pt-200">
+                  <h3 className="text-base font-semibold leading-snug">{n.title}</h3>
+                  <p className="mt-75 text-sm leading-relaxed text-stage-ink-soft">{n.text}</p>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-auto border-t border-stage-rule pt-200">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-stage-ink-muted">
+                Try it
+              </p>
+              <dl className="mt-100 grid gap-x-200 gap-y-75 text-sm prose:grid-cols-2">
+                {sidebar.keys.map((k) => (
+                  <div key={k.label} className="flex items-center justify-between gap-100">
+                    <dt className="text-stage-ink-soft">{k.label}</dt>
+                    <dd className="shrink-0 font-mono text-stage-ink">{k.keys.join('')}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-100 text-xs leading-relaxed text-stage-ink-muted">
+                Shortcuts work while the sidebar has focus.
+              </p>
+            </div>
+          </div>
+        </div>
+      </Reveal>
     </Section>
   );
 }
