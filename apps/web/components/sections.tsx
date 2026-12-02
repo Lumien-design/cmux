@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { AppShell } from '@/components/app-shell';
+import { SidebarWindow } from '@/components/sidebar';
 import { PanelCarousel } from '@/components/panel-carousel';
 import { Reveal, CopyCommand } from '@/components/interactive';
 import { Kbd } from '@/components/kbd';
@@ -45,6 +46,7 @@ import {
   problem,
   programmable,
   shortcuts,
+  sidebar,
   site,
   tagline,
   type Point,
@@ -351,6 +353,69 @@ export function Panels() {
       </Reveal>
 
       <PanelCarousel items={items} label={panels.label} />
+    </Section>
+  );
+}
+
+/**
+ * The new sidebar, live.
+ *
+ * The window sits on the same dark stage as the carousel panels, so the two
+ * read as one product shown twice: once as states, once as something you can
+ * drive. The notes beside it are the design reasoning, and every one of them
+ * is something the window will do if you try it.
+ */
+export function SidebarShowcase() {
+  return (
+    <Section id="sidebar" labelledBy="sidebar-h">
+      <Reveal>
+        <div className="mx-auto max-w-[var(--container-measure)] text-center">
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-muted">
+            {sidebar.eyebrow}
+          </p>
+          <h2
+            id="sidebar-h"
+            className="mt-100 text-3xl font-semibold leading-tight tracking-tight"
+          >
+            {sidebar.heading}
+          </h2>
+          <p className="mt-200 text-base text-ink-muted">{sidebar.body}</p>
+        </div>
+      </Reveal>
+
+      <Reveal delay={100}>
+        <div className="mt-600 grid gap-400 rounded-card border border-stage-rule bg-stage p-75 prose:p-400 split:grid-cols-[minmax(0,1fr)_19rem] split:gap-500 split:p-500">
+          <SidebarWindow />
+
+          <div className="flex flex-col gap-300 px-100 pb-100 text-stage-ink prose:p-0">
+            <ul className="flex flex-col gap-300">
+              {sidebar.notes.map((n) => (
+                <li key={n.title} className="border-t border-stage-rule pt-200">
+                  <h3 className="text-base font-semibold leading-snug">{n.title}</h3>
+                  <p className="mt-75 text-sm leading-relaxed text-stage-ink-soft">{n.text}</p>
+                </li>
+              ))}
+            </ul>
+
+            <div className="mt-auto border-t border-stage-rule pt-200">
+              <p className="font-mono text-xs uppercase tracking-[0.14em] text-stage-ink-muted">
+                Try it
+              </p>
+              <dl className="mt-100 grid gap-x-200 gap-y-75 text-sm prose:grid-cols-2">
+                {sidebar.keys.map((k) => (
+                  <div key={k.label} className="flex items-center justify-between gap-100">
+                    <dt className="text-stage-ink-soft">{k.label}</dt>
+                    <dd className="shrink-0 font-mono text-stage-ink">{k.keys.join('')}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-100 text-xs leading-relaxed text-stage-ink-muted">
+                Shortcuts work while the sidebar has focus.
+              </p>
+            </div>
+          </div>
+        </div>
+      </Reveal>
     </Section>
   );
 }

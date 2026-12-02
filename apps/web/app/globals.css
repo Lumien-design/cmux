@@ -130,3 +130,28 @@
 .panel-track::-webkit-scrollbar {
   display: none;
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Live sidebar focus
+
+   The page focus colour is tuned for paper and drops under 3:1 on the
+   terminal's dark rail, so inside the sidebar focus takes the terminal's own
+   signal blue (7.2:1 on the rail).
+
+   The listboxes keep focus on themselves and point at the active row with
+   aria-activedescendant, so the ring belongs on that row, not round the whole
+   list. The list keeps its own outline whenever there is no row to carry it.
+   ─────────────────────────────────────────────────────────────────────────── */
+
+.sidebar-live :focus-visible {
+  outline-color: var(--color-term-signal);
+}
+
+.sidebar-live [role='listbox']:focus-visible:has([data-active='true']) {
+  outline: 0 solid transparent;
+}
+
+.sidebar-live [role='listbox']:focus-visible [data-active='true'] {
+  outline: 2px solid var(--color-term-signal);
+  outline-offset: -2px;
+}
