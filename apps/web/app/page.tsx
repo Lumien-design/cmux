@@ -16,6 +16,7 @@ import {
   SidebarShowcase,
   Testimonials,
   Tagline,
+  UnderTheHood,
 } from '@/components/sections';
 
 export default async function Page() {
@@ -74,6 +75,7 @@ export default async function Page() {
             <Tagline />
             <SidebarShowcase />
             <Panels />
+            <UnderTheHood />
             <Testimonials />
             <Shortcuts />
             <Platforms />

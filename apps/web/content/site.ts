@@ -25,8 +25,8 @@ export const proofFallback = {
 } as const;
 
 export const nav = [
-  { label: 'Attention', href: '#attention' },
-  { label: 'Organize', href: '#organize' },
+  { label: 'Sidebar', href: '#sidebar' },
+  { label: 'Panes', href: '#browser' },
   { label: 'Program', href: '#program' },
   { label: 'Open source', href: '#open-source' },
 ] as const;
@@ -36,8 +36,7 @@ export const navCards = [
   {
     label: 'What it does',
     links: [
-      { label: 'Notification rings', href: '#attention' },
-      { label: 'Tabs and workspaces', href: '#organize' },
+      { label: 'The sidebar', href: '#sidebar' },
       { label: 'Panes and browser', href: '#browser' },
       { label: 'Remote workspaces', href: '#remote' },
     ],
@@ -45,7 +44,6 @@ export const navCards = [
   {
     label: 'How it works',
     links: [
-      { label: 'The sidebar', href: '#sidebar' },
       { label: 'CLI and socket API', href: '#program' },
       { label: 'Keyboard shortcuts', href: '#shortcuts' },
       { label: 'Built on libghostty', href: '#foundation' },
@@ -112,31 +110,6 @@ export type Capability = {
 
 export const capabilities: readonly Capability[] = [
   {
-    id: 'attention',
-    eyebrow: 'Attention',
-    heading: 'The pane that needs you lights up.',
-    body: 'When an agent wants input, its pane takes a blue ring and its tab lights up. You stop polling and start responding. Everything pending collects in one panel, and a single keystroke jumps you to the most recent unread.',
-    points: [
-      { text: 'Blue ring on the pane, matching light on the tab', icon: 'CircleDot' },
-      { text: 'Notification panel collects everything pending', icon: 'Bell' },
-      { text: 'Jump to latest unread on Command Shift U', icon: 'Command' },
-    ],
-    shot: 'notification-ring',
-  },
-  {
-    id: 'organize',
-    eyebrow: 'Organization',
-    heading: 'Tabs that carry their own context.',
-    body: 'A vertical sidebar holds every workspace, and each row shows the git branch, the pull request status, the working directory and any listening ports. You can read the state of six projects without entering one.',
-    points: [
-      { text: 'Git branch and pull request status per workspace', icon: 'GitBranch' },
-      { text: 'Working directory and listening ports, always visible', icon: 'FolderOpen' },
-      { text: 'Vertical and horizontal tabs, whichever fits the screen', icon: 'PanelsTopLeft' },
-    ],
-    shot: 'tabs-vertical',
-    reverse: true,
-  },
-  {
     id: 'browser',
     eyebrow: 'Panes',
     heading: 'A browser that your agent can drive.',
@@ -164,19 +137,20 @@ export const capabilities: readonly Capability[] = [
 ] as const;
 
 /**
- * The carousel that replaces five stacked feature sections.
+ * The carousel, down to the two states nothing else on the page shows.
  *
- * Order is the order you meet the app in: something needs you, you find it,
- * you split a browser beside it, you do the same on another machine, then you
- * automate the whole thing.
+ * Attention and organization used to open it; the live sidebar now makes both
+ * arguments, interactively, so a static picture of each was a third and
+ * fourth telling. Programmability and the libghostty facts are words, not
+ * interface, so they moved to a text section instead of a window.
  */
 export const panels = {
-  heading: 'One window, five things it does.',
-  body: 'The same window in five states. Scroll sideways, or use the arrows.',
+  heading: 'Beyond the terminal.',
+  body: 'A browser your agent can drive, and workspaces on another machine. Scroll sideways, or use the arrows.',
   /* Names the scroller for a screen reader. No full stop: the component
      appends the keyboard hint to it. */
-  label: 'Five states of the cmux window',
-  order: ['attention', 'organize', 'browser', 'remote', 'program'],
+  label: 'Two more states of the cmux window',
+  order: ['browser', 'remote'],
 } as const;
 
 /**
@@ -279,16 +253,6 @@ export const shortcuts = {
         { keys: ['cmd', 'alt', 'b'], label: 'Toggle right sidebar' },
       ],
     },
-  ],
-} as const;
-
-/** The palette mock. The first row is the command defined in the cmux.json above. */
-export const palette = {
-  query: 'rev',
-  rows: [
-    { title: 'Review the diff', meta: 'cmux.json', keys: ['enter'], custom: true },
-    { title: 'Reveal working directory in Finder', meta: 'Built in' },
-    { title: 'Revert pane to last checkpoint', meta: 'Built in' },
   ],
 } as const;
 
